@@ -207,13 +207,25 @@ claude mcp add antik -- uv run --locked --directory /abs/path/AntikRemote antik_
 
 ### OpenClaw
 
-OpenClaw registers MCP servers through its own MCP config as a stdio server. Add an entry named `antik` like the JSON below, replacing the absolute path with the project directory. The exact config file and key names depend on the OpenClaw version, so check OpenClaw's docs.
+OpenClaw stores MCP servers under `mcp.servers` in its config ([OpenClaw docs](https://docs.openclaw.ai/tools/mcp)). Add an `antik` stdio entry through **Settings → MCP** in the Control UI or directly in the config, replacing the path with the absolute project directory:
 
-```json
-{"command": "uv", "args": ["run", "--locked", "--directory", "/abs/path/AntikRemote", "antik_mcp.py"]}
+```json5
+{
+  mcp: {
+    servers: {
+      antik: {
+        command: "uv",
+        args: ["run", "--locked", "--directory", "/abs/path/AntikRemote", "antik_mcp.py"],
+        requestTimeoutMs: 70000,
+      },
+    },
+  },
+}
 ```
 
-If OpenClaw runs on a different computer than the API, either open the SSH tunnel from the [Connect from another computer](#connect-from-another-computer) section and set `ANTIK_URL` and `ANTIK_TOKEN` in the entry's `env`, or launch the command over `ssh`. `play_channel` can take up to about 60 seconds, so raise OpenClaw's per-tool timeout if it has one.
+Check that the server answers with `openclaw mcp doctor antik --probe`. `play_channel` can take up to about 60 seconds, so keep `requestTimeoutMs` above that.
+
+If OpenClaw runs on a different computer than the API, open the SSH tunnel from [Connect from another computer](#connect-from-another-computer) and set `ANTIK_URL` and `ANTIK_TOKEN` in the entry's `env`. OpenClaw advises storing sensitive environment values through its secret mechanisms rather than as literals in the config. Alternatively, launch the command over `ssh`.
 
 Environment variables:
 
