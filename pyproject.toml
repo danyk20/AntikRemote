@@ -5,7 +5,7 @@ description = "ANTIK WebTV channel discovery and browser control"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.165.0",
-    "playwright>=1.50,<2",
+    "playwright==1.48.0",
     "selenium>=4.54.0",
     "uvicorn>=0.54.0",
 ]
