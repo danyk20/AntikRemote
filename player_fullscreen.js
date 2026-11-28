@@ -11,9 +11,6 @@ path => {
             html[data-antik-remote-fullscreen]:fullscreen {
                 background: black;
             }
-            html[data-antik-remote-fullscreen]:fullscreen body {
-                visibility: hidden;
-            }
             html[data-antik-remote-fullscreen]:fullscreen .player {
                 will-change: auto !important;
                 transform: none !important;
@@ -37,6 +34,9 @@ path => {
             }
         `;
         document.head.append(style);
+        document.addEventListener("fullscreenchange", () => {
+            if (document.fullscreenElement !== root) root.removeAttribute("data-antik-remote-fullscreen");
+        });
         document.addEventListener("click", event => {
             const button = event.target.closest('.plyr [data-plyr="fullscreen"], .player [aria-label="Celá obrazovka"]');
             if (!event.isTrusted || !button) return;
@@ -51,5 +51,6 @@ path => {
         }, true);
     }
     root.dataset.antikFullscreenPath = path;
+    root.setAttribute("data-antik-remote-fullscreen", "");
     return true;
 }
