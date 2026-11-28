@@ -1,0 +1,897 @@
+[
+  {
+    "id": "stv_1",
+    "name": "Jednotka",
+    "url": "https://webtv.sk/tv/stv_1"
+  },
+  {
+    "id": "stv_2",
+    "name": "Dvojka",
+    "url": "https://webtv.sk/tv/stv_2"
+  },
+  {
+    "id": "stv_3",
+    "name": ":24",
+    "url": "https://webtv.sk/tv/stv_3"
+  },
+  {
+    "id": "stv_sport",
+    "name": ":Šport",
+    "url": "https://webtv.sk/tv/stv_sport"
+  },
+  {
+    "id": "markiza",
+    "name": "Markíza",
+    "url": "https://webtv.sk/tv/markiza"
+  },
+  {
+    "id": "joj",
+    "name": "JOJ",
+    "url": "https://webtv.sk/tv/joj"
+  },
+  {
+    "id": "markiza_plus_jedna",
+    "name": "Markíza +1",
+    "url": "https://webtv.sk/tv/markiza_plus_jedna"
+  },
+  {
+    "id": "coronavirus_info_tv",
+    "name": "HaHa TV",
+    "url": "https://webtv.sk/tv/coronavirus_info_tv"
+  },
+  {
+    "id": "markiza_klasik",
+    "name": "Markíza Klasik",
+    "url": "https://webtv.sk/tv/markiza_klasik"
+  },
+  {
+    "id": "dajto",
+    "name": "DajTo",
+    "url": "https://webtv.sk/tv/dajto"
+  },
+  {
+    "id": "doma",
+    "name": "Doma",
+    "url": "https://webtv.sk/tv/doma"
+  },
+  {
+    "id": "markiza_krimi",
+    "name": "Markíza Krimi",
+    "url": "https://webtv.sk/tv/markiza_krimi"
+  },
+  {
+    "id": "joj_plus",
+    "name": "JOJ Plus",
+    "url": "https://webtv.sk/tv/joj_plus"
+  },
+  {
+    "id": "joj_sport",
+    "name": "JOJ Šport",
+    "url": "https://webtv.sk/tv/joj_sport"
+  },
+  {
+    "id": "joj_sport_2",
+    "name": "JOJ Šport 2",
+    "url": "https://webtv.sk/tv/joj_sport_2"
+  },
+  {
+    "id": "wau",
+    "name": "JOJ Krimi",
+    "url": "https://webtv.sk/tv/wau"
+  },
+  {
+    "id": "joj_svet",
+    "name": "JOJ Svet",
+    "url": "https://webtv.sk/tv/joj_svet"
+  },
+  {
+    "id": "joj_cinema",
+    "name": "JOJ Cinema",
+    "url": "https://webtv.sk/tv/joj_cinema"
+  },
+  {
+    "id": "infokanal_tango",
+    "name": "Antik Info TV",
+    "url": "https://webtv.sk/tv/infokanal_tango"
+  },
+  {
+    "id": "ta_3",
+    "name": "TA3",
+    "url": "https://webtv.sk/tv/ta_3"
+  },
+  {
+    "id": "joj_24",
+    "name": "JOJ 24",
+    "url": "https://webtv.sk/tv/joj_24"
+  },
+  {
+    "id": "up_network",
+    "name": "Kanal1",
+    "url": "https://webtv.sk/tv/up_network"
+  },
+  {
+    "id": "rik",
+    "name": "Jojko",
+    "url": "https://webtv.sk/tv/rik"
+  },
+  {
+    "id": "ric_tv",
+    "name": "RiK TV",
+    "url": "https://webtv.sk/tv/ric_tv"
+  },
+  {
+    "id": "lala_tv",
+    "name": "LALA TV",
+    "url": "https://webtv.sk/tv/lala_tv"
+  },
+  {
+    "id": "turbo_tv",
+    "name": "Turbo TV",
+    "url": "https://webtv.sk/tv/turbo_tv"
+  },
+  {
+    "id": "pohoda_rebel",
+    "name": "Rebel",
+    "url": "https://webtv.sk/tv/pohoda_rebel"
+  },
+  {
+    "id": "pohoda_relax",
+    "name": "Relax",
+    "url": "https://webtv.sk/tv/pohoda_relax"
+  },
+  {
+    "id": "tanecnesutaze",
+    "name": "Tanečné súťaže",
+    "url": "https://webtv.sk/tv/tanecnesutaze"
+  },
+  {
+    "id": "senzi",
+    "name": "Senzi",
+    "url": "https://webtv.sk/tv/senzi"
+  },
+  {
+    "id": "folklorika",
+    "name": "Folklorika",
+    "url": "https://webtv.sk/tv/folklorika"
+  },
+  {
+    "id": "slager_premium",
+    "name": "PREMIUM",
+    "url": "https://webtv.sk/tv/slager_premium"
+  },
+  {
+    "id": "slagr_tv",
+    "name": "Šláger Originál",
+    "url": "https://webtv.sk/tv/slagr_tv"
+  },
+  {
+    "id": "slagr_2",
+    "name": "Šláger Muzika",
+    "url": "https://webtv.sk/tv/slagr_2"
+  },
+  {
+    "id": "skvele",
+    "name": "Skvelé TV",
+    "url": "https://webtv.sk/tv/skvele"
+  },
+  {
+    "id": "nrsr_tv",
+    "name": "tv NRSR",
+    "url": "https://webtv.sk/tv/nrsr_tv"
+  },
+  {
+    "id": "lux",
+    "name": "TV LUX",
+    "url": "https://webtv.sk/tv/lux"
+  },
+  {
+    "id": "noe",
+    "name": "NOE",
+    "url": "https://webtv.sk/tv/noe"
+  },
+  {
+    "id": "ct_1",
+    "name": "ČT1",
+    "url": "https://webtv.sk/tv/ct_1"
+  },
+  {
+    "id": "ct_2",
+    "name": "ČT2",
+    "url": "https://webtv.sk/tv/ct_2"
+  },
+  {
+    "id": "ct_24",
+    "name": "ČT24",
+    "url": "https://webtv.sk/tv/ct_24"
+  },
+  {
+    "id": "ct_detem_ct_art",
+    "name": "ČT :D - ČT art",
+    "url": "https://webtv.sk/tv/ct_detem_ct_art"
+  },
+  {
+    "id": "nova_international",
+    "name": "Nova International",
+    "url": "https://webtv.sk/tv/nova_international"
+  },
+  {
+    "id": "prima_plus_hd",
+    "name": "Prima SK",
+    "url": "https://webtv.sk/tv/prima_plus_hd"
+  },
+  {
+    "id": "prima_news",
+    "name": "CNN Prima News",
+    "url": "https://webtv.sk/tv/prima_news"
+  },
+  {
+    "id": "prima_cool_sk",
+    "name": "Prima Cool SK",
+    "url": "https://webtv.sk/tv/prima_cool_sk"
+  },
+  {
+    "id": "prima_love_sk",
+    "name": "Prima Love SK",
+    "url": "https://webtv.sk/tv/prima_love_sk"
+  },
+  {
+    "id": "prima_krimi_sk",
+    "name": "Prima Krimi SK",
+    "url": "https://webtv.sk/tv/prima_krimi_sk"
+  },
+  {
+    "id": "seznam_tv",
+    "name": "Seznam.cz TV",
+    "url": "https://webtv.sk/tv/seznam_tv"
+  },
+  {
+    "id": "barrandov",
+    "name": "Barrandov",
+    "url": "https://webtv.sk/tv/barrandov"
+  },
+  {
+    "id": "kino_barrandov",
+    "name": "Kino Barrandov",
+    "url": "https://webtv.sk/tv/kino_barrandov"
+  },
+  {
+    "id": "barrandov_plus",
+    "name": "Barrandov Krimi",
+    "url": "https://webtv.sk/tv/barrandov_plus"
+  },
+  {
+    "id": "regionalni_televize",
+    "name": "A11",
+    "url": "https://webtv.sk/tv/regionalni_televize"
+  },
+  {
+    "id": "tv_pianko",
+    "name": "TV Piánko",
+    "url": "https://webtv.sk/tv/tv_pianko"
+  },
+  {
+    "id": "arena_sport_1",
+    "name": "Kanal1 Sport",
+    "url": "https://webtv.sk/tv/arena_sport_1"
+  },
+  {
+    "id": "arena_sport_2",
+    "name": "Kanal1 Xtra",
+    "url": "https://webtv.sk/tv/arena_sport_2"
+  },
+  {
+    "id": "nova_sport_1_hd",
+    "name": "Nova Sport 1",
+    "url": "https://webtv.sk/tv/nova_sport_1_hd"
+  },
+  {
+    "id": "nova_sport_2_hd",
+    "name": "Nova Sport 2",
+    "url": "https://webtv.sk/tv/nova_sport_2_hd"
+  },
+  {
+    "id": "eurosport_1",
+    "name": "Eurosport 1",
+    "url": "https://webtv.sk/tv/eurosport_1"
+  },
+  {
+    "id": "eurosport_2",
+    "name": "Eurosport 2",
+    "url": "https://webtv.sk/tv/eurosport_2"
+  },
+  {
+    "id": "sport_1",
+    "name": "Sport 1",
+    "url": "https://webtv.sk/tv/sport_1"
+  },
+  {
+    "id": "sport_2",
+    "name": "Sport 2",
+    "url": "https://webtv.sk/tv/sport_2"
+  },
+  {
+    "id": "auto_motor_und_sport",
+    "name": "Auto Motor und Sport",
+    "url": "https://webtv.sk/tv/auto_motor_und_sport"
+  },
+  {
+    "id": "gttv",
+    "name": "GTTV",
+    "url": "https://webtv.sk/tv/gttv"
+  },
+  {
+    "id": "golf_channel",
+    "name": "Golf Channel",
+    "url": "https://webtv.sk/tv/golf_channel"
+  },
+  {
+    "id": "super_yacht_tv",
+    "name": "SuperYacht TV",
+    "url": "https://webtv.sk/tv/super_yacht_tv"
+  },
+  {
+    "id": "national_geographic_channel_hd",
+    "name": "National Geographic Channel",
+    "url": "https://webtv.sk/tv/national_geographic_channel_hd"
+  },
+  {
+    "id": "national_geographic_wild",
+    "name": "National Geographic Wild",
+    "url": "https://webtv.sk/tv/national_geographic_wild"
+  },
+  {
+    "id": "discovery",
+    "name": "Discovery",
+    "url": "https://webtv.sk/tv/discovery"
+  },
+  {
+    "id": "investigation_discovery",
+    "name": "ID",
+    "url": "https://webtv.sk/tv/investigation_discovery"
+  },
+  {
+    "id": "hgtv",
+    "name": "HGTV",
+    "url": "https://webtv.sk/tv/hgtv"
+  },
+  {
+    "id": "travel_channel_hd",
+    "name": "Travel Channel",
+    "url": "https://webtv.sk/tv/travel_channel_hd"
+  },
+  {
+    "id": "tlc",
+    "name": "TLC",
+    "url": "https://webtv.sk/tv/tlc"
+  },
+  {
+    "id": "food_network",
+    "name": "Food Network",
+    "url": "https://webtv.sk/tv/food_network"
+  },
+  {
+    "id": "animal_planet",
+    "name": "Animal Planet",
+    "url": "https://webtv.sk/tv/animal_planet"
+  },
+  {
+    "id": "history_channel",
+    "name": "History Channel",
+    "url": "https://webtv.sk/tv/history_channel"
+  },
+  {
+    "id": "history_2",
+    "name": "History 2",
+    "url": "https://webtv.sk/tv/history_2"
+  },
+  {
+    "id": "crime_investigation",
+    "name": "Crime & Investigation",
+    "url": "https://webtv.sk/tv/crime_investigation"
+  },
+  {
+    "id": "love_nature",
+    "name": "Love Nature",
+    "url": "https://webtv.sk/tv/love_nature"
+  },
+  {
+    "id": "doktor_tv",
+    "name": "Doktor TV",
+    "url": "https://webtv.sk/tv/doktor_tv"
+  },
+  {
+    "id": "kitchen",
+    "name": "Kitchen TV",
+    "url": "https://webtv.sk/tv/kitchen"
+  },
+  {
+    "id": "park_tv",
+    "name": "PARK TV",
+    "url": "https://webtv.sk/tv/park_tv"
+  },
+  {
+    "id": "english_club_tv",
+    "name": "English Club TV",
+    "url": "https://webtv.sk/tv/english_club_tv"
+  },
+  {
+    "id": "lang_lab",
+    "name": "LangLab",
+    "url": "https://webtv.sk/tv/lang_lab"
+  },
+  {
+    "id": "lingo_toons",
+    "name": "Lingo Toons",
+    "url": "https://webtv.sk/tv/lingo_toons"
+  },
+  {
+    "id": "tv_paprika",
+    "name": "TV Paprika",
+    "url": "https://webtv.sk/tv/tv_paprika"
+  },
+  {
+    "id": "spektrum",
+    "name": "Spektrum",
+    "url": "https://webtv.sk/tv/spektrum"
+  },
+  {
+    "id": "spektrum_home",
+    "name": "Spektrum Home",
+    "url": "https://webtv.sk/tv/spektrum_home"
+  },
+  {
+    "id": "fishing_and_hunting",
+    "name": "Fishing&Hunting",
+    "url": "https://webtv.sk/tv/fishing_and_hunting"
+  },
+  {
+    "id": "hbo",
+    "name": "HBO",
+    "url": "https://webtv.sk/tv/hbo"
+  },
+  {
+    "id": "hbo_2",
+    "name": "HBO 2",
+    "url": "https://webtv.sk/tv/hbo_2"
+  },
+  {
+    "id": "hbo_3",
+    "name": "HBO 3",
+    "url": "https://webtv.sk/tv/hbo_3"
+  },
+  {
+    "id": "cinemax",
+    "name": "Cinemax",
+    "url": "https://webtv.sk/tv/cinemax"
+  },
+  {
+    "id": "cinemax_2",
+    "name": "Cinemax 2",
+    "url": "https://webtv.sk/tv/cinemax_2"
+  },
+  {
+    "id": "amc",
+    "name": "AMC",
+    "url": "https://webtv.sk/tv/amc"
+  },
+  {
+    "id": "film_plus",
+    "name": "Film +",
+    "url": "https://webtv.sk/tv/film_plus"
+  },
+  {
+    "id": "axn",
+    "name": "AXN",
+    "url": "https://webtv.sk/tv/axn"
+  },
+  {
+    "id": "axn_white",
+    "name": "AXN White",
+    "url": "https://webtv.sk/tv/axn_white"
+  },
+  {
+    "id": "axn_black",
+    "name": "AXN Black",
+    "url": "https://webtv.sk/tv/axn_black"
+  },
+  {
+    "id": "filmbox",
+    "name": "FilmBox+ One",
+    "url": "https://webtv.sk/tv/filmbox"
+  },
+  {
+    "id": "filmbox_extra_hd",
+    "name": "FilmBox+ Emotion",
+    "url": "https://webtv.sk/tv/filmbox_extra_hd"
+  },
+  {
+    "id": "filmbox_premium",
+    "name": "FilmBox+ hits",
+    "url": "https://webtv.sk/tv/filmbox_premium"
+  },
+  {
+    "id": "filmbox_family",
+    "name": "FilmBox+ Comedy",
+    "url": "https://webtv.sk/tv/filmbox_family"
+  },
+  {
+    "id": "filmbox_plus",
+    "name": "FilmBox+ Love & Crime",
+    "url": "https://webtv.sk/tv/filmbox_plus"
+  },
+  {
+    "id": "fightbox_hd",
+    "name": "FightBox",
+    "url": "https://webtv.sk/tv/fightbox_hd"
+  },
+  {
+    "id": "filmbox_arthouse",
+    "name": "FilmBox+ Festival",
+    "url": "https://webtv.sk/tv/filmbox_arthouse"
+  },
+  {
+    "id": "fashionbox_hd",
+    "name": "FashionBox",
+    "url": "https://webtv.sk/tv/fashionbox_hd"
+  },
+  {
+    "id": "fast_and_funbox_hd",
+    "name": "Fast and Funbox",
+    "url": "https://webtv.sk/tv/fast_and_funbox_hd"
+  },
+  {
+    "id": "docubox_hd",
+    "name": "DocuBox",
+    "url": "https://webtv.sk/tv/docubox_hd"
+  },
+  {
+    "id": "360_tunebox",
+    "name": "360 TuneBox",
+    "url": "https://webtv.sk/tv/360_tunebox"
+  },
+  {
+    "id": "disney_channel",
+    "name": "Disney Channel",
+    "url": "https://webtv.sk/tv/disney_channel"
+  },
+  {
+    "id": "disney_junior",
+    "name": "Disney Junior",
+    "url": "https://webtv.sk/tv/disney_junior"
+  },
+  {
+    "id": "nickelodeon",
+    "name": "Nickelodeon",
+    "url": "https://webtv.sk/tv/nickelodeon"
+  },
+  {
+    "id": "nicktoons",
+    "name": "Nicktoons",
+    "url": "https://webtv.sk/tv/nicktoons"
+  },
+  {
+    "id": "nick_jr",
+    "name": "Nick Jr",
+    "url": "https://webtv.sk/tv/nick_jr"
+  },
+  {
+    "id": "jim_jam",
+    "name": "JimJam",
+    "url": "https://webtv.sk/tv/jim_jam"
+  },
+  {
+    "id": "minimax",
+    "name": "Minimax",
+    "url": "https://webtv.sk/tv/minimax"
+  },
+  {
+    "id": "duck_tv",
+    "name": "ducktv",
+    "url": "https://webtv.sk/tv/duck_tv"
+  },
+  {
+    "id": "duck_tv_plus",
+    "name": "ducktv plus",
+    "url": "https://webtv.sk/tv/duck_tv_plus"
+  },
+  {
+    "id": "mestska_tv_kosice",
+    "name": "Mestská Tv Košice",
+    "url": "https://webtv.sk/tv/mestska_tv_kosice"
+  },
+  {
+    "id": "rvtv",
+    "name": "RVTV",
+    "url": "https://webtv.sk/tv/rvtv"
+  },
+  {
+    "id": "miestna_tv_trebisov",
+    "name": "Miestna TV Trebišov",
+    "url": "https://webtv.sk/tv/miestna_tv_trebisov"
+  },
+  {
+    "id": "hn_tv",
+    "name": "HN TV",
+    "url": "https://webtv.sk/tv/hn_tv"
+  },
+  {
+    "id": "btv",
+    "name": "BTV",
+    "url": "https://webtv.sk/tv/btv"
+  },
+  {
+    "id": "moldava_tv",
+    "name": "Moldava TV",
+    "url": "https://webtv.sk/tv/moldava_tv"
+  },
+  {
+    "id": "tv9",
+    "name": "TV 9",
+    "url": "https://webtv.sk/tv/tv9"
+  },
+  {
+    "id": "tv7",
+    "name": "TV7",
+    "url": "https://webtv.sk/tv/tv7"
+  },
+  {
+    "id": "csr_tv",
+    "name": "ČSRTV",
+    "url": "https://webtv.sk/tv/csr_tv"
+  },
+  {
+    "id": "tv_sen",
+    "name": "TV SEN",
+    "url": "https://webtv.sk/tv/tv_sen"
+  },
+  {
+    "id": "tv_ruzinov",
+    "name": "TV Ružinov",
+    "url": "https://webtv.sk/tv/tv_ruzinov"
+  },
+  {
+    "id": "tv_severka",
+    "name": "TV Kežmarok",
+    "url": "https://webtv.sk/tv/tv_severka"
+  },
+  {
+    "id": "tv_romana",
+    "name": "TV Romana",
+    "url": "https://webtv.sk/tv/tv_romana"
+  },
+  {
+    "id": "tv_bratislava",
+    "name": "TV Bratislava",
+    "url": "https://webtv.sk/tv/tv_bratislava"
+  },
+  {
+    "id": "life_tv",
+    "name": "Life TV",
+    "url": "https://webtv.sk/tv/life_tv"
+  },
+  {
+    "id": "tv_raj",
+    "name": "TV RAJ",
+    "url": "https://webtv.sk/tv/tv_raj"
+  },
+  {
+    "id": "tv_vega",
+    "name": "Tv Vega",
+    "url": "https://webtv.sk/tv/tv_vega"
+  },
+  {
+    "id": "tv_panorama",
+    "name": "TV Panoráma",
+    "url": "https://webtv.sk/tv/tv_panorama"
+  },
+  {
+    "id": "atv_ziar",
+    "name": "ATV Žiar",
+    "url": "https://webtv.sk/tv/atv_ziar"
+  },
+  {
+    "id": "tv_zemplin",
+    "name": "TV Zemplín",
+    "url": "https://webtv.sk/tv/tv_zemplin"
+  },
+  {
+    "id": "tv_poprad",
+    "name": "TV Poprad",
+    "url": "https://webtv.sk/tv/tv_poprad"
+  },
+  {
+    "id": "tv_reduta",
+    "name": "TV Reduta",
+    "url": "https://webtv.sk/tv/tv_reduta"
+  },
+  {
+    "id": "mestska_tv_partizanske",
+    "name": "Mestská Televízia Partizánske",
+    "url": "https://webtv.sk/tv/mestska_tv_partizanske"
+  },
+  {
+    "id": "tv_povazie",
+    "name": "TV Považie",
+    "url": "https://webtv.sk/tv/tv_povazie"
+  },
+  {
+    "id": "mestska_televizia_trnava",
+    "name": "Mestská Televízia Trnava",
+    "url": "https://webtv.sk/tv/mestska_televizia_trnava"
+  },
+  {
+    "id": "cetv",
+    "name": "CETV",
+    "url": "https://webtv.sk/tv/cetv"
+  },
+  {
+    "id": "mistral",
+    "name": "TV Mistral",
+    "url": "https://webtv.sk/tv/mistral"
+  },
+  {
+    "id": "tv_nitricka",
+    "name": "TV Nitrička",
+    "url": "https://webtv.sk/tv/tv_nitricka"
+  },
+  {
+    "id": "tv_nove_zamky",
+    "name": "TV Nové Zámky",
+    "url": "https://webtv.sk/tv/tv_nove_zamky"
+  },
+  {
+    "id": "zstv",
+    "name": "Televízia Slovensko",
+    "url": "https://webtv.sk/tv/zstv"
+  },
+  {
+    "id": "tv_8",
+    "name": "TV8",
+    "url": "https://webtv.sk/tv/tv_8"
+  },
+  {
+    "id": "regio_tv",
+    "name": "Régió TV",
+    "url": "https://webtv.sk/tv/regio_tv"
+  },
+  {
+    "id": "locall",
+    "name": "TV LocAll",
+    "url": "https://webtv.sk/tv/locall"
+  },
+  {
+    "id": "polar",
+    "name": "Polar TV",
+    "url": "https://webtv.sk/tv/polar"
+  },
+  {
+    "id": "tvp_world",
+    "name": "TVP World",
+    "url": "https://webtv.sk/tv/tvp_world"
+  },
+  {
+    "id": "tvp_info",
+    "name": "TVP Info",
+    "url": "https://webtv.sk/tv/tvp_info"
+  },
+  {
+    "id": "tvp_polonia",
+    "name": "TVP Polonia",
+    "url": "https://webtv.sk/tv/tvp_polonia"
+  },
+  {
+    "id": "ua_tv",
+    "name": "UA TV",
+    "url": "https://webtv.sk/tv/ua_tv"
+  },
+  {
+    "id": "epsreso_tv",
+    "name": "Espreso TV",
+    "url": "https://webtv.sk/tv/epsreso_tv"
+  },
+  {
+    "id": "current_time",
+    "name": "Current Time",
+    "url": "https://webtv.sk/tv/current_time"
+  },
+  {
+    "id": "armenia_1_tv",
+    "name": "Armenia 1 TV",
+    "url": "https://webtv.sk/tv/armenia_1_tv"
+  },
+  {
+    "id": "euronews",
+    "name": "Euronews",
+    "url": "https://webtv.sk/tv/euronews"
+  },
+  {
+    "id": "nhk_world_hd",
+    "name": "NHK World Japan",
+    "url": "https://webtv.sk/tv/nhk_world_hd"
+  },
+  {
+    "id": "arirang_tv",
+    "name": "Arirang TV",
+    "url": "https://webtv.sk/tv/arirang_tv"
+  },
+  {
+    "id": "trt_world",
+    "name": "TRT World",
+    "url": "https://webtv.sk/tv/trt_world"
+  },
+  {
+    "id": "al_jazeera_english",
+    "name": "Al Jazeera English",
+    "url": "https://webtv.sk/tv/al_jazeera_english"
+  },
+  {
+    "id": "al_jazeera",
+    "name": "Al Jazeera",
+    "url": "https://webtv.sk/tv/al_jazeera"
+  },
+  {
+    "id": "sky_news",
+    "name": "Sky News",
+    "url": "https://webtv.sk/tv/sky_news"
+  },
+  {
+    "id": "france_24_english",
+    "name": "France 24 English",
+    "url": "https://webtv.sk/tv/france_24_english"
+  },
+  {
+    "id": "france24",
+    "name": "France 24",
+    "url": "https://webtv.sk/tv/france24"
+  },
+  {
+    "id": "rai_uno",
+    "name": "Rai Uno",
+    "url": "https://webtv.sk/tv/rai_uno"
+  },
+  {
+    "id": "rai_tre",
+    "name": "Rai Tre",
+    "url": "https://webtv.sk/tv/rai_tre"
+  },
+  {
+    "id": "cgtn",
+    "name": "CGTN",
+    "url": "https://webtv.sk/tv/cgtn"
+  },
+  {
+    "id": "cgtn_documentary",
+    "name": "CGTN Documentary",
+    "url": "https://webtv.sk/tv/cgtn_documentary"
+  },
+  {
+    "id": "ocko",
+    "name": "Óčko",
+    "url": "https://webtv.sk/tv/ocko"
+  },
+  {
+    "id": "ocko_black_hd",
+    "name": "Óčko Black",
+    "url": "https://webtv.sk/tv/ocko_black_hd"
+  },
+  {
+    "id": "ocko_expres",
+    "name": "Óčko Expres",
+    "url": "https://webtv.sk/tv/ocko_expres"
+  },
+  {
+    "id": "ocko_star",
+    "name": "Óčko Star",
+    "url": "https://webtv.sk/tv/ocko_star"
+  },
+  {
+    "id": "retro_music_television",
+    "name": "Retro Music Television",
+    "url": "https://webtv.sk/tv/retro_music_television"
+  },
+  {
+    "id": "stingray_iconcerts",
+    "name": "STINGRAY iConcerts",
+    "url": "https://webtv.sk/tv/stingray_iconcerts"
+  }
+]

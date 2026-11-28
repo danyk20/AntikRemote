@@ -1,0 +1,329 @@
+import asyncio
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Literal
+from urllib.parse import urlsplit
+
+from playwright.async_api import BrowserContext, Page, async_playwright
+from playwright.async_api import Error as BrowserError
+from playwright.async_api import TimeoutError as BrowserTimeout
+from pydantic import BaseModel
+from selenium.common.exceptions import WebDriverException
+
+from browser_choice import CHANNEL
+from catalog import Channel
+from native_browser import NativeTab, PLAY_BUTTON, start_driver
+from safari_browser import SafariTab
+
+BROWSER_ERRORS = (BrowserError, WebDriverException)
+FULLSCREEN_BUTTON = '.plyr [data-plyr="fullscreen"], .player [aria-label="Celá obrazovka"]'
+ARM_FULLSCREEN = Path(__file__).with_name("player_fullscreen.js").read_text(encoding="utf-8")
+
+State = Literal["idle", "loading", "playing", "paused", "buffering", "ended", "login_required",
+                "unsupported_browser", "player_error", "outside_guide", "unavailable"]
+
+
+class Status(BaseModel):
+    state: State
+    selected_channel: Channel | None = None
+    playing_channel: Channel | None = None
+    volume: int | None = None
+    muted: bool | None = None
+    fullscreen: bool | None = None
+
+
+class AudioState(BaseModel):
+    volume: int
+    muted: bool
+
+
+class AudioConflict(Exception):
+    pass
+
+
+class FullscreenConflict(Exception):
+    pass
+
+
+class PlaybackInterrupted(Exception):
+    pass
+
+
+# Check both ANTIK's selected guide entry and the visible player's media clock.
+# Sampling inside the document lets us reject a replaced element or source.
+OBSERVE = """async () => {
+    if (location.origin !== 'https://webtv.sk' || !location.pathname.startsWith('/tv/'))
+        return { url: location.href };
+    const selected = () => document.querySelector('a[aria-current="page"][href^="/tv/"]')?.href;
+    const url = location.href;
+    const link = selected();
+    const visible = el => el.getClientRects().length > 0;
+    const fullscreenElement = () => document.fullscreenElement || document.webkitFullscreenElement;
+    const media = () => Array.from(document.querySelectorAll('video'))
+        .find(video => fullscreenElement()?.contains(video) || video.webkitDisplayingFullscreen || visible(video));
+    const video = media();
+    const fullscreen = () => {
+        const element = fullscreenElement();
+        if (element === document.documentElement && element.hasAttribute('data-antik-remote-fullscreen'))
+            return true;
+        return video ? Boolean(element?.contains(video) || video.webkitDisplayingFullscreen ||
+            video.webkitPresentationMode === 'fullscreen') : null;
+    };
+    const result = state => ({
+        state, url, link,
+        volume: video ? Math.round(video.volume * 100) : null,
+        muted: video ? video.muted : null,
+        fullscreen: fullscreen(),
+    });
+    const unsupported = 'nepodporuje šifrované prehrávanie';
+    if (document.body?.innerText.includes(unsupported))
+        return result('unsupported_browser');
+    if (!video) return result('loading');
+    const previous = window.antikRemotePreviousMedia;
+    if (previous?.path === location.pathname) {
+        if (previous.video === video && previous.source === video.currentSrc)
+            return { state: 'loading', url, link, fullscreen: fullscreen() };
+        delete window.antikRemotePreviousMedia;
+    }
+    if (video.error) return result('player_error');
+    if (video.ended) return result('ended');
+    if (video.readyState === 0) return result('loading');
+    if (video.paused) return result('paused');
+    const start = video.currentTime;
+    const source = video.currentSrc;
+    await new Promise(resolve => setTimeout(resolve, 450));
+    if (url !== location.href || link !== selected() || media() !== video || video.currentSrc !== source)
+        return { state: 'loading', url: location.href, link: selected(), fullscreen: fullscreen() };
+    if (video.error) return result('player_error');
+    if (video.ended) return result('ended');
+    if (video.paused) return result('paused');
+    const advancing = !video.seeking && video.readyState >= 2 && video.currentTime > start;
+    return result(advancing ? 'playing' : 'buffering');
+}"""
+
+
+class Player:
+    def __init__(self, profile: Path, *, browser: str, headless=False):
+        self.profile = profile
+        self.browser = browser
+        self.headless = headless
+        self.runtime = None
+        self.context: BrowserContext | None = None
+        self.page: Page | NativeTab | SafariTab | None = None
+
+    async def open(self):
+        if self.page and not self.page.is_closed():
+            return self.page
+        if self.browser == "safari":
+            self.page = await SafariTab.open()
+            return self.page
+        if self.browser not in CHANNEL:
+            if self.page:
+                await self.close()
+            driver = await asyncio.to_thread(start_driver, self.browser, self.profile)
+            self.page = NativeTab(driver)
+            return self.page
+        if self.runtime is None:
+            self.runtime = await async_playwright().start()
+        if self.context is None:
+            ctx = await self.runtime.chromium.launch_persistent_context(
+                self.profile, channel=CHANNEL[self.browser], headless=self.headless, no_viewport=True,
+                chromium_sandbox=True, ignore_default_args=["--disable-component-update"],
+                timeout=15000,
+            )
+            self.context = ctx
+
+            def disconnected():
+                if self.context is ctx:
+                    self.context = None
+                    self.page = None
+
+            ctx.on("close", disconnected)
+        self.page = next((p for p in self.context.pages if p.url == "about:blank"), None)
+        if self.page is None:
+            self.page = await self.context.new_page()
+        await self.page.add_init_script(path=Path(__file__).with_name("player_audio.js"))
+        return self.page
+
+    async def close(self):
+        try:
+            if isinstance(self.page, (NativeTab, SafariTab)):
+                await self.page.close()
+            elif self.context:
+                await self.context.close()
+        finally:
+            self.page = None
+            self.context = None
+            if self.runtime:
+                await self.runtime.stop()
+                self.runtime = None
+
+    async def stop(self):
+        page = self.page
+        if isinstance(page, (NativeTab, SafariTab)):
+            await page.stop()
+        elif page and not page.is_closed():
+            await page.close()
+        self.page = None
+
+    async def observe(self, channels: dict[str, Channel]) -> Status:
+        page = self.page
+        if not page or page.is_closed():
+            return Status(state="idle")
+        try:
+            if isinstance(page, (NativeTab, SafariTab)):
+                raw = await page.evaluate(OBSERVE)
+            else:
+                async with asyncio.timeout(3):
+                    raw = await page.evaluate(OBSERVE)
+        except (*BROWSER_ERRORS, TimeoutError):
+            return Status(state="idle" if page.is_closed() else "unavailable")
+        path = urlsplit(raw["url"])
+        if path.netloc == "webtv.sk" and path.path.rstrip("/") == "/login":
+            return Status(state="login_required")
+        selected = channels.get(path.path.removeprefix("/tv/").rstrip("/"))
+        if not selected or f"{path.scheme}://{path.netloc}{path.path}".rstrip("/") != selected.url:
+            return Status(state="outside_guide")
+        if (raw.get("link") or "").split("?")[0].rstrip("/") != selected.url:
+            return Status(state="loading", fullscreen=raw.get("fullscreen"))
+        state = raw["state"]
+        return Status(state=state, selected_channel=selected,
+                      playing_channel=selected if state == "playing" else None,
+                      volume=raw.get("volume"), muted=raw.get("muted"),
+                      fullscreen=raw.get("fullscreen"))
+
+    async def click_player_button(self, selector: str, *, reveal_controls=False) -> bool:
+        page = self.page
+        if isinstance(page, (NativeTab, SafariTab)):
+            return await page.click_visible(selector, reveal_controls=reveal_controls)
+        if not page or page.is_closed():
+            return False
+        visible = ", ".join(part.strip() + ":visible" for part in selector.split(","))
+        try:
+            if reveal_controls:
+                await page.locator(".plyr video:visible").first.hover(timeout=1000)
+            await page.locator(visible).first.click(timeout=1000)
+            return True
+        except BrowserTimeout:
+            return False
+
+    async def set_fullscreen(self, enabled: bool, channels: dict[str, Channel], *,
+                             status: Status | None = None) -> Status:
+        status = status or await self.observe(channels)
+        if status.fullscreen is None or status.selected_channel is None:
+            raise FullscreenConflict("Tune to a channel with a visible video first.")
+        if status.fullscreen == enabled:
+            return status
+
+        page = self.page
+        target = status.selected_channel
+        path = urlsplit(target.url).path
+        if enabled:
+            # A real browser click supplies the user activation required by requestFullscreen().
+            armed = await page.evaluate(ARM_FULLSCREEN, path)
+            try:
+                if not await self.click_player_button(FULLSCREEN_BUTTON, reveal_controls=True):
+                    raise FullscreenConflict("The player fullscreen control is unavailable.")
+            finally:
+                if armed:
+                    await page.evaluate("() => { delete document.documentElement.dataset.antikFullscreenPath; }")
+        else:
+            await page.evaluate("""path => {
+                if (location.origin !== 'https://webtv.sk' || location.pathname !== path) return;
+                const element = document.fullscreenElement || document.webkitFullscreenElement;
+                if (element?.matches('video, .plyr, .player') || element?.querySelector('video')) {
+                    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+                    return exit?.call(document);
+                }
+                const video = [...document.querySelectorAll('video')]
+                    .find(video => video.webkitDisplayingFullscreen || video.webkitPresentationMode === 'fullscreen');
+                video?.webkitExitFullscreen?.();
+            }""", path)
+
+        deadline = time.monotonic() + 4
+        while time.monotonic() < deadline:
+            status = await self.observe(channels)
+            if status.selected_channel == target and status.fullscreen == enabled:
+                return status
+            await asyncio.sleep(0.15)
+        raise FullscreenConflict("The browser did not report the requested player fullscreen state.")
+
+    async def switch_in_fullscreen(self, target: Channel) -> bool:
+        # Use ANTIK's in-page router. Reloading a document always exits element fullscreen.
+        page = self.page
+        try:
+            return await page.evaluate("""url => {
+                if (location.origin !== 'https://webtv.sk') return false;
+                const link = [...document.querySelectorAll('a[href^="/tv/"]')]
+                    .find(link => link.href === url);
+                if (!link) return false;
+                const video = document.querySelector('.player .plyr video');
+                if (video) window.antikRemotePreviousMedia = {
+                    video, source: video.currentSrc, path: link.pathname,
+                };
+                link.click();
+                return true;
+            }""", target.url)
+        except BROWSER_ERRORS:
+            return False
+
+    async def change_audio(self, target: Channel, command: dict) -> AudioState | None:
+        page = self.page
+        if not page or page.is_closed():
+            return None
+        settings = await page.evaluate(
+            """([command, path]) => window.antikRemoteAudio?.change(command, path)""",
+            [command, urlsplit(target.url).path],
+        )
+        return AudioState(**settings) if settings else None
+
+    async def tune(self, target: Channel, channels: dict[str, Channel], *,
+                   deadline_reached: Callable[[], bool] | None = None) -> Status:
+        def check_deadline():
+            if deadline_reached and deadline_reached():
+                raise PlaybackInterrupted
+
+        current = await self.observe(channels)
+        check_deadline()
+        if current.playing_channel == target:
+            return current
+        # Capture manual adjustments too. Reapply after ANTIK's startup defaults.
+        audio = None
+        if current.selected_channel and current.volume is not None and current.muted is not None:
+            audio = await self.change_audio(current.selected_channel, {})
+        page = await self.open()
+        check_deadline()
+        routed = current.fullscreen and await self.switch_in_fullscreen(target)
+        if not routed and isinstance(page, (NativeTab, SafariTab)):
+            await page.navigate(target.url)
+        elif not routed:
+            await page.bring_to_front()
+            try:
+                await page.goto(target.url, wait_until="domcontentloaded", timeout=15000)
+            except BrowserTimeout:
+                pass  # The player may still finish mounting after navigation timed out.
+        deadline = time.monotonic() + 14
+        clicked = False
+        while True:
+            check_deadline()
+            status = await self.observe(channels)
+            if status.playing_channel == target:
+                if audio and (status.volume != audio.volume or status.muted != audio.muted):
+                    await self.change_audio(target, audio.model_dump())
+                    status = await self.observe(channels)
+                    if status.volume != audio.volume or status.muted != audio.muted:
+                        raise AudioConflict("The player did not retain its audio settings.")
+                if current.fullscreen and not status.fullscreen:
+                    status = await self.set_fullscreen(True, channels, status=status)
+                return status
+            if status.state in {
+                "login_required", "unsupported_browser", "player_error", "ended", "idle"
+            }:
+                return status
+            if time.monotonic() >= deadline:
+                return status
+            if status.selected_channel == target and status.state in {"loading", "paused"} and not clicked:
+                # Scope actions to the video player. The programme guide also has play buttons.
+                clicked = await self.click_player_button(PLAY_BUTTON)
+            await asyncio.sleep(0.35)

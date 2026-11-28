@@ -1,0 +1,190 @@
+# ANTIK Remote
+
+ANTIK Remote plays ANTIK WebTV on a computer with a graphical desktop. Its HTTP API lets you search and switch channels, control player volume and fullscreen, and set a sleep timer. You can call the API from the TV computer, another computer, or an AI agent that can make HTTP requests.
+
+## Requirements
+
+- A computer connected to the screen and logged into its graphical desktop.
+- Internet access, [uv](https://docs.astral.sh/uv/getting-started/installation/), and Python 3.11 or newer. `uv` can install Python if needed.
+- An installed supported browser. Safari is available on macOS. Chrome, Edge, Firefox, and Chromium are also selectable.
+- An ANTIK account and appropriate subscription for channels that require them. Guest viewing may be limited.
+
+The commands below use a macOS or Linux terminal. Run them from the directory containing this README. On first run, `uv` creates the virtual environment and installs the locked dependencies.
+
+## Run on the TV computer
+
+From the project directory, run the following in the logged-in desktop session with [uv](https://docs.astral.sh/uv/) installed.
+
+```sh
+uv run --locked antik_api.py
+```
+
+The server listens on `127.0.0.1:8787`. The first tune opens the browser registered on the TV computer for HTTPS links. On macOS the service asks Launch Services through NSWorkspace. Ctrl+C shuts down the service and its managed session.
+
+Open a second terminal on the TV computer, change to the project directory, and set up the API address and token:
+
+```sh
+API=http://127.0.0.1:8787
+ANTIK_TOKEN="$(cat .antik-remote/token)"
+```
+
+Search for a channel, then use the returned ID to start it:
+
+```sh
+curl -sS -G "$API/v1/channels" -H "Authorization: Bearer $ANTIK_TOKEN" \
+  --data-urlencode 'q=Markiza'
+
+curl -sS -X PUT "$API/v1/playback/channel" -H "Authorization: Bearer $ANTIK_TOKEN" \
+  -H 'Content-Type: application/json' -d '{"channel_id":"markiza"}'
+
+curl -sS "$API/v1/status" -H "Authorization: Bearer $ANTIK_TOKEN"
+```
+
+Keep the service terminal open while watching. The player opens in its own browser window and may take a few seconds to start. If the channel requires a subscription, sign in through a supported managed browser session.
+
+### Choose a browser
+
+Omit the option to follow the system default, or select a browser at startup.
+
+```sh
+uv run --locked antik_api.py --browser safari
+uv run --locked antik_api.py --browser chrome
+```
+
+The choices are `default`, `safari`, `chrome`, `edge`, `firefox`, and `chromium`. You can also set `ANTIK_BROWSER` for future launches. An explicit CLI option takes precedence. Both the service and the catalog scraper accept the same options. Playback depends on the browser's support for ANTIK's encrypted streams.
+
+For the `chromium` choice, install Playwright's browser with `uv run --locked playwright install chromium`. Firefox requires a working GeckoDriver, which Selenium can locate or download. The installed Chrome and Edge choices use those applications.
+
+On macOS, Safari playback uses a dedicated tab in your regular Safari session, including its existing ANTIK login. Enable **Allow JavaScript from Apple Events** in Safari's Develop → Developer Settings, and allow your terminal to control Safari if macOS asks. The app identifies its tab using a marker and the sleep timer closes that tab. [Safari developer settings](https://developer.apple.com/documentation/safari-developer-tools/developer-settings)
+
+Safari fullscreen entry uses a native mouse click. On macOS 27, enable **Device Control and Data Access** for the Python application in System Settings → Privacy & Security. On earlier macOS versions, the setting is called **Accessibility**. For the Python 3.13 installation used in this project, the application is at `/Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app`. The fullscreen request brings Safari to the foreground and moves the pointer to the player. The catalog scraper uses Safari WebDriver when Safari is selected, so use `uv run --locked refresh_channels.py --browser chrome` to refresh independently of the playback tab.
+
+Chrome, Edge, and Firefox use separate playback profiles under `.antik-remote/`. Chrome keeps the existing `chrome-profile` directory. For subscription viewing, sign in inside the managed browser where supported. Guest playback can be time-limited.
+
+## Connect from another computer
+
+These examples use a macOS or Linux shell. The TV computer must accept SSH connections from the controller. On macOS that requires Remote Login for the SSH user. Substitute your SSH destination and the project location as needed. A LAN IP or VPN hostname also works when the .local name does not resolve.
+
+Open the tunnel in one terminal and leave it running.
+
+```sh
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8787:127.0.0.1:8787 danielkosc@M2-MacBook-Pro-4376.local
+```
+
+In a second terminal on the controlling computer, read the per-installation API token over SSH. It is generated at first startup and stored with owner-only file permissions. Keep the token and browser profiles private. Replace the SSH destination and project path if they differ on your TV computer.
+
+```sh
+ANTIK_TOKEN="$(ssh danielkosc@M2-MacBook-Pro-4376.local 'cat ~/Documents/Projects/AntikRemote/.antik-remote/token')"
+API=http://127.0.0.1:8787
+```
+
+For requests made directly on the TV computer, use the same API URL and set `ANTIK_TOKEN="$(cat .antik-remote/token)"` from the project directory.
+
+## Select a browser remotely
+
+```sh
+curl -sS "$API/v1/browser" -H "Authorization: Bearer $ANTIK_TOKEN"
+
+curl -sS -X PUT "$API/v1/browser" -H "Authorization: Bearer $ANTIK_TOKEN" \
+  -H 'Content-Type: application/json' -d '{"browser":"safari"}'
+```
+
+The response shows the requested `browser`, the `resolved` browser for the next tune, and the `active` browser that owns the current session. Send `{"browser":"default"}` to follow the OS again. The service checks the HTTPS handler on each default tune. A selection applies on the next channel request, including a request for the current channel. If switching from a playing browser fails, its playback stays available. API selections last until service restart.
+
+## Search, tune, and check playback
+
+```sh
+curl -sS -G "$API/v1/channels" -H "Authorization: Bearer $ANTIK_TOKEN" \
+  --data-urlencode 'q=STV 1'
+
+curl -sS -X PUT "$API/v1/playback/channel" -H "Authorization: Bearer $ANTIK_TOKEN" \
+  -H 'Content-Type: application/json' -d '{"channel_id":"stv_1"}'
+
+curl -sS "$API/v1/status" -H "Authorization: Bearer $ANTIK_TOKEN"
+```
+
+Search accepts channel names or IDs, ignores accents and case, and ranks exact matches first. Omit `q` to list all channels. Use the returned `id` to tune. For example, use `markiza` for Markíza. Browser commands are serialized. Allow at least 45 seconds for an individual tune request and extra time for the first WebDriver launch.
+
+A successful tune or status response during playback looks like this.
+
+```json
+{
+  "state": "playing",
+  "selected_channel": {"id": "stv_1", "name": "Jednotka", "url": "https://webtv.sk/tv/stv_1"},
+  "playing_channel": {"id": "stv_1", "name": "Jednotka", "url": "https://webtv.sk/tv/stv_1"},
+  "volume": 35,
+  "muted": false,
+  "fullscreen": false,
+  "timer": null
+}
+```
+
+`GET /v1/status` samples the managed tab on every call. The channel route must match ANTIK's selected guide entry, and the same visible video must advance during the sample before `playing_channel` is populated. For paused or buffering video, the selection can still be present while `playing_channel` is null. If you change channels manually in that tab, subsequent requests read the new selection. Closing the browser leaves status idle. The next tune opens the selected browser.
+
+| HTTP result | Meaning |
+| --- | --- |
+| 200 | Search or status succeeded, or the requested channel was observed playing |
+| 401 | Missing or incorrect token |
+| 404 | Unknown channel ID |
+| 409 | Playback or a player control was unavailable |
+| 422 | Invalid request body or query |
+| 503 | Browser detection, launch, or control failed |
+| 504 | The requested channel could not be confirmed playing before the deadline |
+
+For 409 and 504, inspect `detail` for the reason or observed status. The interactive API client is available at [http://127.0.0.1:8787/docs](http://127.0.0.1:8787/docs) on the TV computer or through the SSH tunnel. Use its **Authorize** button and enter the token from `.antik-remote/token`. The OpenAPI schema is at `/openapi.json`.
+
+## Player audio
+
+Send one operation per `PATCH /v1/audio` request using the same bearer token as playback commands.
+
+| Operation | JSON body |
+| --- | --- |
+| Set volume to 35% | `{"volume":35}` |
+| Raise by 5 percentage points | `{"delta":5}` |
+| Lower by 5 percentage points | `{"delta":-5}` |
+| Mute | `{"muted":true}` |
+| Unmute | `{"muted":false}` |
+
+```sh
+curl -sS -X PATCH "$API/v1/audio" -H "Authorization: Bearer $ANTIK_TOKEN" \
+  -H 'Content-Type: application/json' -d '{"volume":35}'
+```
+
+The response contains the observed player settings, for example `{"volume":35,"muted":true}`. Mute preserves the level, and changing volume while muted sets the level used on unmute. Relative changes start from the player's current level and stop at 0 or 100. Each delta request applies once per call. If a response is lost, read status before retrying or set an absolute level.
+
+Channel switches in the managed tab retain both settings. `GET /v1/status` reads them from the live player, including while paused. Both fields are `null` when there is no observable channel player.
+
+## Player fullscreen
+
+Tune to a channel first. Use `PUT /v1/fullscreen` with `{"enabled":true}` to enter or `{"enabled":false}` to exit. Repeating a request for the current state has no effect.
+
+```sh
+curl -sS -X PUT "$API/v1/fullscreen" -H "Authorization: Bearer $ANTIK_TOKEN" \
+  -H 'Content-Type: application/json' -d '{"enabled":true}'
+```
+
+Both the command response and `GET /v1/status` report the observed `fullscreen` state. The field is `null` when there is no observable player. Channel changes use ANTIK's in-page guide when fullscreen is active so the video can stay fullscreen as the new stream loads.
+
+## Sleep timer
+
+```sh
+curl -sS -X PUT "$API/v1/timer" -H "Authorization: Bearer $ANTIK_TOKEN" \
+  -H 'Content-Type: application/json' -d '{"minutes":30}'
+
+curl -sS -X DELETE "$API/v1/timer" -H "Authorization: Bearer $ANTIK_TOKEN"
+```
+
+The timer starts immediately and accepts positive durations in minutes, including fractions. Setting a new timer replaces the previous deadline. Channel switches keep the same deadline, and cancellation leaves playback running.
+
+The set response and the `timer` field in `GET /v1/status` contain `expires_at` in UTC and `remaining_seconds` rounded up. The status shows `"timer": null` after cancellation or expiry. The deadline is saved locally across service restarts.
+
+At expiry the service closes the managed playback tab and returns to idle. A browser command already in flight can finish before the tab closes. The next channel request can open a new playback tab.
+
+## Refresh the catalog or run tests
+
+```sh
+uv run --locked refresh_channels.py
+uv run --locked python -m unittest -v
+```
+
+Refreshes replace `channels.json` atomically. The API reads the updated catalog on the next request. If more than 10% of the previous channels disappear, the scraper keeps the existing catalog. Check ANTIK's guide and rerun with `--accept-large-removal` if the change is expected. The browser test uses installed Chrome and a generated video in a temporary profile.
