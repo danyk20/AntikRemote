@@ -191,7 +191,7 @@ Refreshes replace `channels.json` atomically. The API reads the updated catalog 
 
 ## MCP server
 
-`antik_mcp.py` exposes the API to AI agents through the Model Context Protocol. It is a thin HTTP client, so the API must already be running with `uv run --locked antik_api.py`. The MCP server does not start a browser.
+`antik_mcp.py` exposes the API to AI agents through the Model Context Protocol. It is built on the official Python SDK, `mcp` 2.x, and is a thin HTTP client, so the API must already be running with `uv run --locked antik_api.py`. The MCP server does not start a browser.
 
 Run it over stdio:
 

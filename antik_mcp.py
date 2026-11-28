@@ -10,12 +10,12 @@ from pathlib import Path
 from typing import Literal
 
 import httpx
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 BROWSERS = Literal["default", "safari", "chrome", "edge", "firefox", "chromium", "brave", "opera", "vivaldi"]
 
 PROJECT = Path(__file__).resolve().parent
-mcp = FastMCP("antik")
+mcp = MCPServer("antik")
 client = httpx.AsyncClient(base_url=os.environ.get("ANTIK_URL", "http://127.0.0.1:8787"), timeout=70)
 
 
