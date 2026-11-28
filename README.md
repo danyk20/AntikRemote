@@ -205,6 +205,16 @@ Register it with Claude Code, replacing the path with the absolute project direc
 claude mcp add antik -- uv run --locked --directory /abs/path/AntikRemote antik_mcp.py
 ```
 
+### OpenClaw
+
+OpenClaw registers MCP servers through its own MCP config as a stdio server. Add an entry named `antik` like the JSON below, replacing the absolute path with the project directory. The exact config file and key names depend on the OpenClaw version, so check OpenClaw's docs.
+
+```json
+{"command": "uv", "args": ["run", "--locked", "--directory", "/abs/path/AntikRemote", "antik_mcp.py"]}
+```
+
+If OpenClaw runs on a different computer than the API, either open the SSH tunnel from the [Connect from another computer](#connect-from-another-computer) section and set `ANTIK_URL` and `ANTIK_TOKEN` in the entry's `env`, or launch the command over `ssh`. `play_channel` can take up to about 60 seconds, so raise OpenClaw's per-tool timeout if it has one.
+
 Environment variables:
 
 | Variable | Default | Meaning |
