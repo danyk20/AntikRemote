@@ -297,4 +297,4 @@ if __name__ == "__main__":
     # One worker owns one Chrome profile and serializes player commands.
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--browser", choices=CHOICES, default=configured_choice())
-    uvicorn.run(create_app(browser=parser.parse_args().browser), host="127.0.0.1", port=8787)
+    uvicorn.run(create_app(browser=parser.parse_args().browser), host="0.0.0.0", port=8787)
