@@ -19,7 +19,7 @@ From the project directory, run the following in the logged-in desktop session w
 uv run --locked antik_api.py
 ```
 
-The server listens on `127.0.0.1:8787`. The first tune opens the browser registered on the TV computer for HTTPS links. On macOS the service asks Launch Services through NSWorkspace. Ctrl+C shuts down the service and its managed session.
+The server listens on all network interfaces at `0.0.0.0:8787`, so other computers on the network can reach it. Every request needs the bearer token in `.antik-remote/token`, which is the only access control. Use a firewall if the port should not be reachable from the LAN. The first tune opens the browser registered on the TV computer for HTTPS links. On macOS the service asks Launch Services through NSWorkspace. Ctrl+C shuts down the service and its managed session.
 
 Open a second terminal on the TV computer, change to the project directory, and set up the API address and token:
 

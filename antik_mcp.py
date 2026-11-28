@@ -5,40 +5,20 @@ Run the MCP server over stdio with uv run --locked antik_mcp.py.
 """
 
 import math
-import os
-from pathlib import Path
 from typing import Literal
 
-import httpx
 from mcp.server.mcpserver import MCPServer
+
+from antik_client import call as _call, make_client
 
 BROWSERS = Literal["default", "safari", "chrome", "edge", "firefox", "chromium", "brave", "opera", "vivaldi"]
 
-PROJECT = Path(__file__).resolve().parent
 mcp = MCPServer("antik")
-client = httpx.AsyncClient(base_url=os.environ.get("ANTIK_URL", "http://127.0.0.1:8787"), timeout=70)
-
-
-def token() -> str:
-    value = os.environ.get("ANTIK_TOKEN", "").strip()
-    if not value:
-        path = PROJECT / ".antik-remote" / "token"
-        if path.exists():
-            value = path.read_text().strip()
-    if not value:
-        raise RuntimeError(
-            "No ANTIK API token. Set ANTIK_TOKEN or create .antik-remote/token by starting antik_api.py once."
-        )
-    return value
+client = make_client()
 
 
 async def call(method: str, path: str, **kwargs) -> dict | list | None:
-    response = await client.request(method, path, headers={"Authorization": f"Bearer {token()}"}, **kwargs)
-    if response.status_code == 204:
-        return {"ok": True}
-    if response.is_success:
-        return response.json()
-    raise RuntimeError(f"HTTP {response.status_code}: {response.text}")
+    return await _call(client, method, path, **kwargs)
 
 
 @mcp.tool()

@@ -5,6 +5,7 @@ from unittest import mock
 
 import httpx
 
+import antik_client
 import antik_mcp
 
 TOKEN = "t" * 43
@@ -80,7 +81,7 @@ class McpTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_missing_token_gives_clear_error(self):
         with mock.patch.dict(os.environ, {"ANTIK_TOKEN": ""}), \
-                mock.patch.object(antik_mcp, "PROJECT", antik_mcp.PROJECT / "does-not-exist"):
+                mock.patch.object(antik_client, "PROJECT", antik_client.PROJECT / "does-not-exist"):
             with self.assertRaises(RuntimeError) as raised:
                 await antik_mcp.get_status()
         self.assertIn("ANTIK_TOKEN", str(raised.exception))
