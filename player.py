@@ -11,7 +11,7 @@ from playwright.async_api import TimeoutError as BrowserTimeout
 from pydantic import BaseModel
 from selenium.common.exceptions import WebDriverException
 
-from browser_choice import launch_options
+from browser_choice import BRAVE_DEBUG_PORT, BRAVE_START_COMMAND, BrowserSetupError, brave_debug_ready, launch_options
 from catalog import Channel
 from native_browser import NativeTab, PLAY_BUTTON, start_driver
 from safari_browser import SafariTab
@@ -111,6 +111,7 @@ class Player:
         self.runtime = None
         self.context: BrowserContext | None = None
         self.page: Page | NativeTab | SafariTab | None = None
+        self.attached = False  # True when connected to the user's running Brave
 
     async def open(self):
         if self.page and not self.page.is_closed():
@@ -126,10 +127,23 @@ class Player:
             return self.page
         if self.runtime is None:
             self.runtime = await async_playwright().start()
+        if self.browser == "brave" and self.context is None:
+            if not brave_debug_ready():
+                raise BrowserSetupError(
+                    "Brave is not running with remote control. Quit Brave, then start it with: " + BRAVE_START_COMMAND)
+            attached = await self.runtime.chromium.connect_over_cdp(f"http://127.0.0.1:{BRAVE_DEBUG_PORT}")
+            self.attached = True
+            self.context = attached.contexts[0] if attached.contexts else await attached.new_context()
+            self.page = next((p for p in self.context.pages if p.url == "about:blank"), None)
+            if self.page is None:
+                self.page = await self.context.new_page()
+            await self.page.add_init_script(path=Path(__file__).with_name("player_audio.js"))
+            return self.page
         if self.context is None:
+            ignored = ["--disable-component-update"]
             ctx = await self.runtime.chromium.launch_persistent_context(
                 self.profile, **launch_options(self.browser), headless=self.headless, no_viewport=True,
-                chromium_sandbox=True, ignore_default_args=["--disable-component-update"],
+                chromium_sandbox=True, ignore_default_args=ignored,
                 timeout=15000,
             )
             self.context = ctx
@@ -148,13 +162,18 @@ class Player:
 
     async def close(self):
         try:
-            if isinstance(self.page, (NativeTab, SafariTab)):
+            if self.attached:
+                # Attached to the user's Brave: leave the browser and its tabs running.
+                if self.page and not self.page.is_closed():
+                    await self.page.goto("about:blank")
+            elif isinstance(self.page, (NativeTab, SafariTab)):
                 await self.page.close()
             elif self.context:
                 await self.context.close()
         finally:
             self.page = None
             self.context = None
+            self.attached = False
             if self.runtime:
                 await self.runtime.stop()
                 self.runtime = None
@@ -164,7 +183,10 @@ class Player:
         if isinstance(page, (NativeTab, SafariTab)):
             await page.stop()
         elif page and not page.is_closed():
-            await page.close()
+            if self.attached:
+                await page.goto("about:blank")
+            else:
+                await page.close()
         self.page = None
 
     async def observe(self, channels: dict[str, Channel]) -> Status:

@@ -61,6 +61,26 @@ Safari fullscreen entry uses a native mouse click. On macOS 27, enable **Device 
 
 Chrome, Edge, and Firefox use separate playback profiles under `.antik-remote/`. Chrome keeps the existing `chrome-profile` directory. For subscription viewing, sign in inside the managed browser where supported. Guest playback can be time-limited.
 
+### Use your Brave browser
+
+The `brave` choice plays in the Brave window you already use, with your normal profile, logins, and saved passwords. The app does not start Brave itself. It connects to Brave through its remote-debugging port on localhost (`127.0.0.1:9222`).
+
+Start Brave this way, after quitting it completely (Cmd+Q, and check that no Brave process is left):
+
+```sh
+open -a "Brave Browser" --args --remote-debugging-port=9222
+```
+
+Use `open`, not the Brave binary from Terminal. A Terminal launch cannot unlock the saved passwords. If Brave is already running, `open` only opens a window in that session and ignores the port, so quit Brave first. Check that the port answers:
+
+```sh
+curl -s http://127.0.0.1:9222/json/version
+```
+
+Brave must stay started with this option while the app plays. The API reports "Brave is not running with remote control" when the port is closed. Turn off "Continue running background apps when Brave is closed" in Brave's System settings, so that quitting Brave really stops it.
+
+Leave the port on localhost. Any program on the computer can control a Brave that has it open.
+
 ## Connect from another computer
 
 These examples use a macOS or Linux shell. The TV computer must accept SSH connections from the controller. On macOS that requires Remote Login for the SSH user. Substitute your SSH destination and the project location as needed. A LAN IP or VPN hostname also works when the .local name does not resolve.

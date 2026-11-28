@@ -152,3 +152,50 @@ def save_selection(path: Path, choice: str):
             "INSERT OR REPLACE INTO browser_selection (id, browser) VALUES (1, ?)",
             (choice,),
         )
+
+
+# Brave's everyday profile: the app uses it for playback, so your existing logins work.
+# Brave must be fully quit while the app plays, because a Chromium profile can only be open in one place.
+BRAVE_USER_DATA = {
+    "darwin": "~/Library/Application Support/BraveSoftware/Brave-Browser",
+    "win32": r"%LOCALAPPDATA%\BraveSoftware\Brave-Browser\User Data",
+    "linux": "~/.config/BraveSoftware/Brave-Browser",
+}
+BRAVE_PROFILE_ARGS = ["--profile-directory=Default"]
+
+
+def brave_user_data_dir() -> Path:
+    platform = "darwin" if sys.platform == "darwin" else "win32" if sys.platform == "win32" else "linux"
+    return Path(os.path.expandvars(BRAVE_USER_DATA[platform])).expanduser()
+
+
+def brave_running() -> bool:
+    """True when the Brave main process is running (helper processes do not count)."""
+    if sys.platform == "darwin":
+        pattern = "MacOS/Brave Browser$"
+    elif sys.platform == "win32":
+        pattern = "brave.exe"
+    else:
+        pattern = "brave-browser|/brave$"
+    try:
+        result = subprocess.run(["pgrep", "-f", pattern], capture_output=True, text=True, check=False)
+    except OSError:
+        return False
+    return result.returncode == 0
+
+
+# Brave is controlled through its remote-debugging port, so the app uses your normal running Brave and profile.
+BRAVE_DEBUG_PORT = 9222
+# Start through macOS (open), not the binary from Terminal: a Terminal launch cannot unlock the saved passwords.
+BRAVE_START_COMMAND = f'open -a "Brave Browser" --args --remote-debugging-port={BRAVE_DEBUG_PORT}'
+
+
+def brave_debug_ready(port: int = BRAVE_DEBUG_PORT) -> bool:
+    """True when a Brave started with remote debugging answers on localhost."""
+    import urllib.request
+
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/json/version", timeout=2) as response:
+            return response.status == 200
+    except OSError:
+        return False
