@@ -188,3 +188,34 @@ uv run --locked python -m unittest -v
 ```
 
 Refreshes replace `channels.json` atomically. The API reads the updated catalog on the next request. If more than 10% of the previous channels disappear, the scraper keeps the existing catalog. Check ANTIK's guide and rerun with `--accept-large-removal` if the change is expected. The browser test uses installed Chrome and a generated video in a temporary profile.
+
+## MCP server
+
+`antik_mcp.py` exposes the API to AI agents through the Model Context Protocol. It is a thin HTTP client, so the API must already be running with `uv run --locked antik_api.py`. The MCP server does not start a browser.
+
+Run it over stdio:
+
+```sh
+uv run --locked antik_mcp.py
+```
+
+Register it with Claude Code, replacing the path with the absolute project directory:
+
+```sh
+claude mcp add antik -- uv run --locked --directory /abs/path/AntikRemote antik_mcp.py
+```
+
+Environment variables:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `ANTIK_URL` | `http://127.0.0.1:8787` | API base URL |
+| `ANTIK_TOKEN` | contents of `.antik-remote/token` | Bearer token. The token is never returned or logged |
+
+The tools are `list_channels`, `play_channel`, `get_status`, `set_volume`, `change_volume`, `set_muted`, `set_fullscreen`, `set_sleep_timer`, `cancel_sleep_timer`, `stop_playback`, `get_browser`, and `set_browser`. `stop_playback` is a workaround that sets a sleep timer of about 1.2 seconds because the API has no stop endpoint.
+
+Run the unit tests with:
+
+```sh
+uv run --locked python -m unittest -v test_mcp.py
+```
