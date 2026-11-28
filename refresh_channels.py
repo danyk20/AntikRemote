@@ -13,7 +13,7 @@ from playwright.sync_api import sync_playwright
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 
-from browser_choice import CHANNEL, CHOICES, configured_choice, resolve_browser
+from browser_choice import CHOICES, launch_options, configured_choice, resolve_browser
 from native_browser import start_driver
 
 
@@ -29,9 +29,9 @@ READ_ROWS = """links => links.map(link => [
 
 @contextmanager
 def guide_reader(browser):
-    if browser in CHANNEL:
+    if browser in {"chrome", "edge", "chromium", "brave"}:
         with sync_playwright() as playwright:
-            instance = playwright.chromium.launch(channel=CHANNEL[browser])
+            instance = playwright.chromium.launch(**launch_options(browser))
             page = instance.new_page()
             page.goto(GUIDE, wait_until="domcontentloaded")
             links = page.locator(LINKS)

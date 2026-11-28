@@ -1,16 +1,86 @@
 """Resolve a playback browser from the desktop's HTTPS association."""
 import os
+import shutil
 import subprocess
 import sys
+from pathlib import Path
 from typing import Literal, get_args
 
-BrowserChoice = Literal["default", "safari", "chrome", "edge", "firefox", "chromium"]
+# Browsers that can play the DRM-protected streams. Chromium's open-source build ships without Widevine.
+BrowserChoice = Literal["default", "safari", "chrome", "edge", "firefox", "chromium", "brave", "opera", "vivaldi"]
 CHOICES = get_args(BrowserChoice)
 CHANNEL = {"chrome": "chrome", "edge": "msedge", "chromium": "chromium"}
+
+# Chromium-based browsers without a Playwright channel are launched from their own executable.
+# Each entry lists install locations per platform and the HTTPS handler identifiers the OS reports.
+CHROMIUM_APPS = {
+    "brave": {
+        "darwin": ["/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+                   "~/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"],
+        "win32": [r"BraveSoftware\Brave-Browser\Application\brave.exe"],
+        "linux": ["brave-browser", "brave"],
+        "handlers": ["com.brave.browser", "brave-browser.desktop", "brave.desktop", "bravehtml"],
+    },
+    "opera": {
+        "darwin": ["/Applications/Opera.app/Contents/MacOS/Opera",
+                   "~/Applications/Opera.app/Contents/MacOS/Opera"],
+        "win32": [r"Programs\Opera\launcher.exe", r"Opera\launcher.exe"],
+        "linux": ["opera"],
+        "handlers": ["com.operasoftware.opera", "opera.desktop", "operastable"],
+    },
+    "vivaldi": {
+        "darwin": ["/Applications/Vivaldi.app/Contents/MacOS/Vivaldi",
+                   "~/Applications/Vivaldi.app/Contents/MacOS/Vivaldi"],
+        "win32": [r"Vivaldi\Application\vivaldi.exe"],
+        "linux": ["vivaldi-stable", "vivaldi"],
+        "handlers": ["com.vivaldi.vivaldi", "vivaldi-stable.desktop", "vivaldi.desktop", "vivaldihtm"],
+    },
+}
+HANDLER_NAMES = {
+    "com.apple.safari": "safari",
+    "com.google.chrome": "chrome", "google-chrome.desktop": "chrome", "chromehtml": "chrome",
+    "com.microsoft.edgemac": "edge", "microsoft-edge.desktop": "edge", "msedgehtm": "edge",
+    "org.mozilla.firefox": "firefox", "firefox.desktop": "firefox",
+    "firefox_firefox.desktop": "firefox", "org.mozilla.firefox.desktop": "firefox",
+    "org.chromium.chromium": "chromium", "chromium.desktop": "chromium",
+    "chromium-browser.desktop": "chromium",
+    **{handler: name for name, app in CHROMIUM_APPS.items() for handler in app["handlers"]},
+}
 
 
 class BrowserSetupError(Exception):
     pass
+
+
+def launch_options(choice: str) -> dict:
+    """Keyword arguments for Playwright's chromium.launch* calls."""
+    if choice in CHANNEL:
+        return {"channel": CHANNEL[choice]}
+    if choice in CHROMIUM_APPS:
+        return {"executable_path": chromium_executable(choice)}
+    raise BrowserSetupError(f"Browser '{choice}' is not Chromium-based.")
+
+
+def chromium_executable(choice: str) -> str:
+    app = CHROMIUM_APPS[choice]
+    platform = "darwin" if sys.platform == "darwin" else "win32" if sys.platform == "win32" else "linux"
+    if platform == "win32":
+        roots = [os.environ.get(name) for name in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA")]
+        for root in filter(None, roots):
+            for relative in app["win32"]:
+                path = Path(root) / relative
+                if path.is_file():
+                    return str(path)
+    elif platform == "darwin":
+        for candidate in app["darwin"]:
+            path = Path(candidate).expanduser()
+            if path.is_file():
+                return str(path)
+    else:
+        for name in app["linux"]:
+            if found := shutil.which(name):
+                return found
+    raise BrowserSetupError(f"{choice.capitalize()} is not installed in a standard location. Select another browser.")
 
 
 def https_handler() -> str:
@@ -38,19 +108,10 @@ def resolve_browser(choice: str) -> str:
             handler = https_handler().lower()
         except (OSError, subprocess.SubprocessError) as exc:
             raise BrowserSetupError("Cannot detect the default browser. Select one explicitly.") from exc
-        names = {
-            "com.apple.safari": "safari",
-            "com.google.chrome": "chrome", "google-chrome.desktop": "chrome", "chromehtml": "chrome",
-            "com.microsoft.edgemac": "edge", "microsoft-edge.desktop": "edge", "msedgehtm": "edge",
-            "org.mozilla.firefox": "firefox", "firefox.desktop": "firefox",
-            "firefox_firefox.desktop": "firefox", "org.mozilla.firefox.desktop": "firefox",
-            "org.chromium.chromium": "chromium", "chromium.desktop": "chromium",
-            "chromium-browser.desktop": "chromium",
-        }
         # Windows Firefox and some Chrome registrations include an installation suffix.
         if handler.startswith(("firefoxurl-", "chromehtml.")):
             return "firefox" if handler.startswith("firefoxurl-") else "chrome"
-        choice = names.get(handler, handler)
+        choice = HANDLER_NAMES.get(handler, handler)
     if choice not in CHOICES[1:]:
         raise BrowserSetupError(f"Unsupported browser '{choice}'. Choose one of {', '.join(CHOICES[1:])}.")
     if choice == "safari" and sys.platform != "darwin":
