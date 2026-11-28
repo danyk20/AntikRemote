@@ -6,7 +6,7 @@ ANTIK Remote plays ANTIK WebTV on a computer with a graphical desktop. Its HTTP 
 
 - A computer connected to the screen and logged into its graphical desktop.
 - Internet access, [uv](https://docs.astral.sh/uv/getting-started/installation/), and Python 3.11 or newer. `uv` can install Python if needed.
-- An installed supported browser. Safari is available on macOS. Chrome, Edge, Firefox, and Chromium are also selectable.
+- An installed supported browser. Safari is available on macOS. Chrome, Edge, Brave, Opera, Vivaldi, and Firefox are also selectable. Chromium is selectable but its open-source build has no DRM support, so DRM channels will not play in it.
 - An ANTIK account and appropriate subscription for channels that require them. Guest viewing may be limited.
 
 The commands below use a macOS or Linux terminal. Run them from the directory containing this README. On first run, `uv` creates the virtual environment and installs the locked dependencies.
@@ -51,9 +51,9 @@ uv run --locked antik_api.py --browser safari
 uv run --locked antik_api.py --browser chrome
 ```
 
-The choices are `default`, `safari`, `chrome`, `edge`, `firefox`, and `chromium`. You can also set `ANTIK_BROWSER` for future launches. An explicit CLI option takes precedence. Both the service and the catalog scraper accept the same options. Playback depends on the browser's support for ANTIK's encrypted streams.
+The choices are `default`, `safari`, `chrome`, `edge`, `firefox`, `chromium`, `brave`, `opera`, and `vivaldi`. You can also set `ANTIK_BROWSER` for future launches. An explicit CLI option takes precedence. Both the service and the catalog scraper accept the same options. Playback depends on the browser's support for ANTIK's encrypted streams.
 
-For the `chromium` choice, install Playwright's browser with `uv run --locked playwright install chromium`. Firefox requires a working GeckoDriver, which Selenium can locate or download. The installed Chrome and Edge choices use those applications.
+For the `chromium` choice, install Playwright's browser with `uv run --locked playwright install chromium`. Firefox requires a working GeckoDriver, which Selenium can locate or download. The installed Chrome, Edge, Brave, Opera, and Vivaldi choices use those applications, launched from their installed app bundle or executable.
 
 On macOS, Safari playback uses a dedicated tab in your regular Safari session, including its existing ANTIK login. Enable **Allow JavaScript from Apple Events** in Safari's Develop → Developer Settings, and allow your terminal to control Safari if macOS asks. The app identifies its tab using a marker and the sleep timer closes that tab. [Safari developer settings](https://developer.apple.com/documentation/safari-developer-tools/developer-settings)
 

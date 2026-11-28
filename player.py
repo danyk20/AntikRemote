@@ -11,7 +11,7 @@ from playwright.async_api import TimeoutError as BrowserTimeout
 from pydantic import BaseModel
 from selenium.common.exceptions import WebDriverException
 
-from browser_choice import CHANNEL
+from browser_choice import launch_options
 from catalog import Channel
 from native_browser import NativeTab, PLAY_BUTTON, start_driver
 from safari_browser import SafariTab
@@ -118,7 +118,7 @@ class Player:
         if self.browser == "safari":
             self.page = await SafariTab.open()
             return self.page
-        if self.browser not in CHANNEL:
+        if self.browser not in {"chrome", "edge", "chromium", "brave"}:
             if self.page:
                 await self.close()
             driver = await asyncio.to_thread(start_driver, self.browser, self.profile)
@@ -128,7 +128,7 @@ class Player:
             self.runtime = await async_playwright().start()
         if self.context is None:
             ctx = await self.runtime.chromium.launch_persistent_context(
-                self.profile, channel=CHANNEL[self.browser], headless=self.headless, no_viewport=True,
+                self.profile, **launch_options(self.browser), headless=self.headless, no_viewport=True,
                 chromium_sandbox=True, ignore_default_args=["--disable-component-update"],
                 timeout=15000,
             )
