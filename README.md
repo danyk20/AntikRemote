@@ -51,7 +51,7 @@ uv run --locked antik_api.py --browser safari
 uv run --locked antik_api.py --browser chrome
 ```
 
-The choices are `default`, `safari`, `chrome`, `edge`, `firefox`, `chromium`, `brave`, `opera`, and `vivaldi`. You can also set `ANTIK_BROWSER` for future launches. An explicit CLI option takes precedence. Both the service and the catalog scraper accept the same options. Playback depends on the browser's support for ANTIK's encrypted streams.
+The choices are `default`, `safari`, `chrome`, `edge`, `firefox`, `chromium`, `brave`, `opera`, and `vivaldi`. Startup precedence is: an explicit `--browser` option, then the browser last selected through the API (see below), then `ANTIK_BROWSER`, then `default`. Both the service and the catalog scraper accept the same options. Playback depends on the browser's support for ANTIK's encrypted streams.
 
 For the `chromium` choice, install Playwright's browser with `uv run --locked playwright install chromium`. Firefox requires a working GeckoDriver, which Selenium can locate or download. The installed Chrome, Edge, Brave, Opera, and Vivaldi choices use those applications, launched from their installed app bundle or executable.
 
@@ -89,7 +89,7 @@ curl -sS -X PUT "$API/v1/browser" -H "Authorization: Bearer $ANTIK_TOKEN" \
   -H 'Content-Type: application/json' -d '{"browser":"safari"}'
 ```
 
-The response shows the requested `browser`, the `resolved` browser for the next tune, and the `active` browser that owns the current session. Send `{"browser":"default"}` to follow the OS again. The service checks the HTTPS handler on each default tune. A selection applies on the next channel request, including a request for the current channel. If switching from a playing browser fails, its playback stays available. API selections last until service restart.
+The response shows the requested `browser`, the `resolved` browser for the next tune, and the `active` browser that owns the current session. Send `{"browser":"default"}` to follow the OS again. The service checks the HTTPS handler on each default tune. A selection applies on the next channel request, including a request for the current channel. If switching from a playing browser fails, its playback stays available. API selections are saved in `.antik-remote/state.sqlite3` and persist across service restarts, until the next API selection. An explicit `--browser` option at startup overrides the saved selection. Sending `default` is also saved, so it overrides `ANTIK_BROWSER` after a restart.
 
 ## Search, tune, and check playback
 
@@ -222,7 +222,7 @@ Environment variables:
 | `ANTIK_URL` | `http://127.0.0.1:8787` | API base URL |
 | `ANTIK_TOKEN` | contents of `.antik-remote/token` | Bearer token. The token is never returned or logged |
 
-The tools are `list_channels`, `play_channel`, `get_status`, `set_volume`, `change_volume`, `set_muted`, `set_fullscreen`, `set_sleep_timer`, `cancel_sleep_timer`, `stop_playback`, `get_browser`, and `set_browser`. `stop_playback` is a workaround that sets a sleep timer of about 1.2 seconds because the API has no stop endpoint.
+The tools are `list_channels`, `play_channel`, `get_status`, `set_volume`, `change_volume`, `set_muted`, `set_fullscreen`, `set_sleep_timer`, `cancel_sleep_timer`, `stop_playback`, `get_browser`, and `set_browser`. `stop_playback` is a workaround that sets a sleep timer of about 1.2 seconds because the API has no stop endpoint. `set_browser` saves the selection the same way as `PUT /v1/browser`, so it persists across API restarts.
 
 Run the unit tests with:
 

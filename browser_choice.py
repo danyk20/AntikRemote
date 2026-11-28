@@ -1,8 +1,10 @@
 """Resolve a playback browser from the desktop's HTTPS association."""
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 from pathlib import Path
 from typing import Literal, get_args
 
@@ -121,3 +123,32 @@ def resolve_browser(choice: str) -> str:
 
 def configured_choice() -> str:
     return os.environ.get("ANTIK_BROWSER", "default")
+
+
+def _selection_database(path: Path) -> sqlite3.Connection:
+    database = sqlite3.connect(path)
+    with database:
+        database.execute("""
+            CREATE TABLE IF NOT EXISTS browser_selection (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                browser TEXT NOT NULL
+            )
+        """)
+    return database
+
+
+def load_selection(path: Path) -> str | None:
+    """Return the browser last selected through the API, or None if none was saved."""
+    with closing(_selection_database(path)) as database:
+        row = database.execute("SELECT browser FROM browser_selection WHERE id = 1").fetchone()
+    return row[0] if row and row[0] in CHOICES else None
+
+
+def save_selection(path: Path, choice: str):
+    if choice not in CHOICES:
+        raise BrowserSetupError(f"Unsupported browser '{choice}'.")
+    with closing(_selection_database(path)) as database, database:
+        database.execute(
+            "INSERT OR REPLACE INTO browser_selection (id, browser) VALUES (1, ?)",
+            (choice,),
+        )

@@ -17,7 +17,9 @@ from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
 
-from browser_choice import BrowserChoice, BrowserSetupError, CHOICES, configured_choice, resolve_browser
+from browser_choice import (
+    BrowserChoice, BrowserSetupError, CHOICES, configured_choice, load_selection, resolve_browser, save_selection,
+)
 from catalog import Channel, load_channels, search
 from player import (
     AudioConflict, AudioState, BROWSER_ERRORS, FullscreenConflict, PlaybackInterrupted, Player, Status,
@@ -87,6 +89,8 @@ class PlaybackStatus(Status):
 
 
 def create_app(directory: Path = DATA, browser: str | None = None) -> FastAPI:
+    # Startup precedence: explicit --browser > saved API selection > ANTIK_BROWSER > default.
+    explicit = browser is not None
     choice = browser or configured_choice()
     player: Player | None = None
     lock = asyncio.Lock()
@@ -121,9 +125,12 @@ def create_app(directory: Path = DATA, browser: str | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app):
+        nonlocal choice
         directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         app.state.token = api_token(directory)
         timer.load()
+        if not explicit:
+            choice = load_selection(directory / "state.sqlite3") or choice
         await expire_timer()
         stopping = False
 
@@ -176,6 +183,7 @@ def create_app(directory: Path = DATA, browser: str | None = None) -> FastAPI:
         nonlocal choice
         async with lock:
             resolved = await resolve(request.browser)
+            save_selection(directory / "state.sqlite3", request.browser)
             choice = request.browser
             return selection(resolved)
 
@@ -296,5 +304,5 @@ app = create_app()
 if __name__ == "__main__":
     # One worker owns one Chrome profile and serializes player commands.
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--browser", choices=CHOICES, default=configured_choice())
+    parser.add_argument("--browser", choices=CHOICES, default=None)
     uvicorn.run(create_app(browser=parser.parse_args().browser), host="0.0.0.0", port=8787)

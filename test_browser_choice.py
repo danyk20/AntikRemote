@@ -1,7 +1,28 @@
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
-from browser_choice import BrowserSetupError, resolve_browser
+from browser_choice import BrowserSetupError, load_selection, resolve_browser, save_selection
+
+
+class BrowserSelectionTests(unittest.TestCase):
+    def test_saved_selection_survives_restart_and_can_be_replaced(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "state.sqlite3"
+            self.assertIsNone(load_selection(path))
+            save_selection(path, "safari")
+            save_selection(path, "chrome")
+            self.assertEqual(load_selection(path), "chrome")
+            save_selection(path, "default")
+            self.assertEqual(load_selection(path), "default")
+
+    def test_rejects_unknown_browser(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "state.sqlite3"
+            with self.assertRaises(BrowserSetupError):
+                save_selection(path, "netscape")
+            self.assertIsNone(load_selection(path))
 
 
 class BrowserChoiceTests(unittest.TestCase):

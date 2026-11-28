@@ -124,7 +124,7 @@ async def get_browser() -> dict:
 @mcp.tool()
 async def set_browser(browser: BROWSERS) -> dict:
     """Select the browser used for the next tune. Use default to follow the system default.
-    The selection lasts until the API restarts."""
+    The selection is saved and persists across API restarts, unless the API was started with an explicit --browser."""
     return await call("PUT", "/v1/browser", json={"browser": browser})
 
 
