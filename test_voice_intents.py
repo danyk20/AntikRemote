@@ -2,7 +2,7 @@ import json
 import unittest
 
 from antik_voice import llm
-from antik_voice.intents import Intent, parse, resolve_channel
+from antik_voice.intents import Intent, is_complete_command, parse, resolve_channel
 from catalog import load_channels
 
 
@@ -19,7 +19,11 @@ class ParseTests(unittest.TestCase):
         self.assertIntent("Zníž hlasitosť", "change_volume", {"delta": -10})
         self.assertIntent("Stlm zvuk", "set_muted", {"muted": True})
         self.assertIntent("Zapni zvuk", "set_muted", {"muted": False})
+        self.assertIntent("Pridaj zvuk", "set_muted", {"muted": False})
+        self.assertIntent("Predaj zvuk!", "set_muted", {"muted": False})
         self.assertIntent("Zapni celú obrazovku", "set_fullscreen", {"enabled": True})
+        self.assertIntent("Zobraz na plnú obrazovku", "set_fullscreen", {"enabled": True})
+        self.assertIntent("Obraz na plnú obrazovku", "set_fullscreen", {"enabled": True})
         self.assertIntent("Vypni celú obrazovku", "set_fullscreen", {"enabled": False})
         self.assertIntent("Vypni o pätnásť minút", "set_timer", {"minutes": 15.0})
         self.assertIntent("Nastav hlasitosť na tridsať", "set_volume", {"volume": 30})
@@ -81,6 +85,16 @@ class ChannelTests(unittest.TestCase):
 
     def test_unknown_name_is_none(self):
         self.assertEqual(resolve_channel("xyzzy kvak", self.channels).status, "none")
+        self.assertEqual(resolve_channel("zvuk", self.channels).status, "none")
+
+    def test_complete_command_rules_for_fallback(self):
+        complete = lambda text: is_complete_command(text, self.channels)
+        self.assertFalse(complete("Zvýš"), "a bare volume verb is unfinished")
+        self.assertTrue(complete("Zvýš hlasitosť"))
+        self.assertTrue(complete("Stlm zvuk"))
+        self.assertFalse(complete("Prepnúť na zvuk."), "zvuk is not a channel")
+        self.assertTrue(complete("Prepni na dvojku!"))
+        self.assertFalse(complete("čo b"))
         self.assertEqual(resolve_channel("", self.channels).status, "none")
 
 

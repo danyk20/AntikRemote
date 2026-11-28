@@ -15,9 +15,10 @@ import sounddevice as sd
 
 from antik_voice import audio as audio_io
 from antik_voice.dialog import Dialog
-from antik_voice.intents import parse
+from antik_voice.intents import is_complete_command, parse
+from catalog import load_channels
 from antik_voice.listener import FRAME_SECONDS, Listener, ListenerConfig
-from antik_voice.stt import WhisperCli, WhisperServer
+from antik_voice.stt import FallbackSpeech, WhisperCli, WhisperServer
 from antik_voice.grammar import build_grammar
 from antik_voice.tv import TvAudio
 from antik_voice.wakeword import OpenWakeWordDetector
@@ -63,8 +64,12 @@ def main():
     args = parser.parse_args()
 
     if args.stt_server:
-        stt = WhisperServer(args.stt_server, grammar=build_grammar())
-        log(f"speech: whisper server {args.stt_server} with command grammar")
+        grammar_stt = WhisperServer(args.stt_server, grammar=build_grammar())
+        free_stt = WhisperServer(args.stt_server)  # same server, no grammar
+        channels = load_channels()
+        # A grammar result is used only if it is a complete command; otherwise the clip is transcribed again without the grammar.
+        stt = FallbackSpeech(grammar_stt, free_stt, accept=lambda text: is_complete_command(text, channels))
+        log(f"speech: whisper server {args.stt_server} with command grammar, free-text fallback")
     else:
         stt = WhisperCli(binary=args.whisper, model=args.whisper_model)
     dialog = Dialog(model=None)  # the LLM fallback is not connected in this trial
@@ -81,7 +86,8 @@ def main():
         peak = int(np.abs(audio).max()) if len(audio) else 0
         started = time.perf_counter()
         text = stt.transcribe(clip, language="sk")
-        log(f"command audio {seconds:.1f} s, peak {peak}, saved {clip.name}; transcribed in {time.perf_counter() - started:.1f} s -> {text!r}")
+        note = " (free-text fallback)" if getattr(stt, "last_used_fallback", False) else ""
+        log(f"command audio {seconds:.1f} s, peak {peak}, saved {clip.name}; transcribed in {time.perf_counter() - started:.1f} s{note} -> {text!r}")
         return text
 
     def on_text(text):

@@ -35,6 +35,31 @@ class WhisperCli:
         return " ".join(result.stdout.split())
 
 
+class FallbackSpeech:
+    """Transcribe with the grammar first. If the text is not accepted, retry the same clip without the grammar.
+
+    The grammar only allows the commands in grammar.py, so a command outside it comes back empty or
+    as a fragment. The free transcript can still hold it, and `accept` decides whether to use it.
+    """
+
+    def __init__(self, primary, fallback, accept):
+        self.primary = primary
+        self.fallback = fallback
+        self.accept = accept
+        self.last_used_fallback = False
+
+    def transcribe(self, wav: Path, language: str = "sk") -> str:
+        self.last_used_fallback = False
+        text = self.primary.transcribe(wav, language=language)
+        if self.accept(text):
+            return text
+        free_text = self.fallback.transcribe(wav, language=language)
+        if self.accept(free_text):
+            self.last_used_fallback = True
+            return free_text
+        return text
+
+
 class WhisperServer:
     """Client for whisper.cpp's server, which keeps the model loaded. Sends the command grammar with each request."""
 

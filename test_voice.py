@@ -8,7 +8,7 @@ import numpy as np
 
 import bench_stt
 from antik_voice import audio, models
-from antik_voice.stt import TranscriptionError, WhisperCli
+from antik_voice.stt import FallbackSpeech, TranscriptionError, WhisperCli
 
 
 def fake_binary(directory: Path, body: str) -> Path:
@@ -51,6 +51,40 @@ class SttTests(unittest.TestCase):
     def test_missing_binary_raises(self):
         with self.assertRaises(TranscriptionError):
             WhisperCli(binary=str(self.root / "nope"), model=Path("m.bin")).transcribe(self.wav)
+
+
+class FakeSpeech:
+    def __init__(self, text):
+        self.text = text
+        self.calls = 0
+
+    def transcribe(self, wav, language="sk"):
+        self.calls += 1
+        return self.text
+
+
+class FallbackSpeechTests(unittest.TestCase):
+    def accept(self, text):
+        return text.startswith("ok")
+
+    def test_uses_grammar_result_when_accepted(self):
+        grammar, free = FakeSpeech("ok grammar"), FakeSpeech("ok free")
+        speech = FallbackSpeech(grammar, free, accept=self.accept)
+        self.assertEqual(speech.transcribe(Path("x.wav")), "ok grammar")
+        self.assertEqual(free.calls, 0)
+        self.assertFalse(speech.last_used_fallback)
+
+    def test_falls_back_to_free_text_when_grammar_is_rejected(self):
+        grammar, free = FakeSpeech("Pr"), FakeSpeech("ok free")
+        speech = FallbackSpeech(grammar, free, accept=self.accept)
+        self.assertEqual(speech.transcribe(Path("x.wav")), "ok free")
+        self.assertTrue(speech.last_used_fallback)
+
+    def test_returns_grammar_text_when_neither_is_accepted(self):
+        grammar, free = FakeSpeech("Pr"), FakeSpeech("nothing")
+        speech = FallbackSpeech(grammar, free, accept=self.accept)
+        self.assertEqual(speech.transcribe(Path("x.wav")), "Pr")
+        self.assertFalse(speech.last_used_fallback)
 
 
 class ModelTests(unittest.TestCase):

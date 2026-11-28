@@ -28,7 +28,9 @@ GROUPS: dict[str, set[str]] = {
     "mute": {"stlm", "stlmit", "stom", "mute"},
     "sound": {"zvuk", "sound"},
     "unmute": {"unmute"},
-    "on": {"zapni", "zapnut", "on", "unmute"},
+    # "pridaj" (add) and "predaj" (Whisper's usual mistake for it) mean unmute when said with "zvuk".
+    # "zobraz" (show) is what Whisper wrote for "zapni celú obrazovku" in the trial.
+    "on": {"zapni", "zapnut", "zobraz", "pridaj", "predaj", "on", "unmute"},
     "off": {"vypni", "vypnut", "off", "koniec", "ukonci", "ukoncit", "exit"},
     "fullscreen": {"obrazovk", "fullscreen", "full", "screen", "celu", "cela"},
     "timer": {"casovac", "minut", "minuty", "minute", "minutes", "min", "sleep", "spanok"},
@@ -161,6 +163,19 @@ def _channel_query(tokens: list[str]) -> str:
             rest = [word for word in tokens[index + 1:] if word not in FILLER and _number(word) is None]
             return " ".join(rest)
     return ""
+
+
+def is_complete_command(text: str, channels: dict[str, Channel]) -> bool:
+    """True when the text is a usable command: a known action, a channel that exists, and a volume phrase
+    with more than one word (a bare "Zvýš" is an unfinished "Zvýš hlasitosť")."""
+    intent = parse(text)
+    if intent.name == "unknown":
+        return False
+    if intent.name == "play":
+        return resolve_channel(intent.args["channel"], channels).status != "none"
+    if intent.name in ("change_volume", "set_volume"):
+        return len(normalize(text).split()) >= 2
+    return True
 
 
 @dataclass(frozen=True)
