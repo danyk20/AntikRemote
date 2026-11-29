@@ -22,6 +22,7 @@ antik-mcp = "antik_remote.mcp_server:main"
 antik-voice = "antik_remote.voice.__main__:main"
 antik-voice-start = "antik_remote.voice.start:main"
 antik-refresh-channels = "antik_remote.refresh_channels:main"
+antik-doctor = "antik_remote.doctor:main"
 
 [build-system]
 requires = ["hatchling"]

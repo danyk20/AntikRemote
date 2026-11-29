@@ -1,6 +1,8 @@
 #!/bin/bash
-# One-time setup for the voice pipeline on an Intel Mac (CPU only). Run by the app on first start, or by hand:
+# One-time setup for the voice pipeline on an Intel or Apple Silicon Mac. Run by the app on first start, or by hand:
 #   scripts/setup_voice.sh
+# Builds with Metal on Apple Silicon (arm64) and CPU only on Intel (x86_64). transcribe.cpp is built with
+# -DGGML_NATIVE=ON on both, so it is tuned for the Mac that builds it.
 # Safe to re-run: each step is skipped when its output already exists.
 set -euo pipefail
 
@@ -17,6 +19,15 @@ DONE_MARK="$ROOT/.antik-remote/setup-voice.done"
 
 log() { echo "[setup-voice] $*"; }
 
+# Backend by CPU: Metal GPU on Apple Silicon, CPU only on Intel.
+ARCH="$(uname -m)"
+case "$ARCH" in
+  arm64)  METAL=ON ;;
+  x86_64) METAL=OFF ;;
+  *) echo "[setup-voice] unsupported CPU '$ARCH' (need arm64 or x86_64)" >&2; exit 1 ;;
+esac
+log "CPU $ARCH: building with GGML_METAL=$METAL"
+
 mkdir -p "$TOOLS_DIR"
 if [ ! -x "$TRANSCRIBE_DIR/build/bin/transcribe-cli" ] && [ -x "$LEGACY_TRANSCRIBE_DIR/build/bin/transcribe-cli" ]; then
   TRANSCRIBE_DIR="$LEGACY_TRANSCRIBE_DIR"
@@ -31,17 +42,17 @@ fi
 log "step 1: project environment"
 (cd "$ROOT" && uv sync --locked --python 3.12)
 
-# Step 2: llama-cpp-python for the Gemma command service, built CPU-only into its own venv.
+# Step 2: llama-cpp-python for the Gemma command service, built into its own venv.
 log "step 2: Gemma service environment"
 if [ ! -x "$LLM_VENV/bin/python" ]; then
   uv venv --python 3.12 "$LLM_VENV"
 fi
 if ! "$LLM_VENV/bin/python" -c "import llama_cpp" 2>/dev/null; then
-  CMAKE_ARGS="-DGGML_METAL=OFF -DGGML_BLAS=OFF" uv pip install --python "$LLM_VENV/bin/python" \
+  CMAKE_ARGS="-DGGML_METAL=$METAL -DGGML_BLAS=OFF" uv pip install --python "$LLM_VENV/bin/python" \
     "llama-cpp-python==$LLAMA_CPP_PYTHON"
 fi
 
-# Step 3: transcribe.cpp (transcribe-cli for Canary), CPU only, at the pinned revision.
+# Step 3: transcribe.cpp (transcribe-cli for Canary), at the pinned revision.
 log "step 3: transcribe-cli"
 if [ ! -x "$TRANSCRIBE_DIR/build/bin/transcribe-cli" ]; then
   if [ ! -d "$TRANSCRIBE_DIR/.git" ]; then
@@ -52,7 +63,7 @@ if [ ! -x "$TRANSCRIBE_DIR/build/bin/transcribe-cli" ]; then
   uv pip install --python "$LLM_VENV/bin/python" cmake
   CMAKE="$LLM_VENV/bin/cmake"
   "$CMAKE" -S "$TRANSCRIBE_DIR" -B "$TRANSCRIBE_DIR/build" -DCMAKE_BUILD_TYPE=Release \
-    -DBUILD_SHARED_LIBS=OFF -DGGML_METAL=OFF -DGGML_BLAS=OFF -DGGML_CUDA=OFF
+    -DBUILD_SHARED_LIBS=OFF -DGGML_METAL=$METAL -DGGML_BLAS=OFF -DGGML_CUDA=OFF -DGGML_NATIVE=ON
   "$CMAKE" --build "$TRANSCRIBE_DIR/build" --config Release -j"$(sysctl -n hw.ncpu)"
 fi
 
