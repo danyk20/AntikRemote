@@ -7,9 +7,10 @@ import os
 
 import httpx
 
+from antik_remote.config import API_URL
 from antik_remote.paths import DATA_DIR
 
-DEFAULT_URL = "http://127.0.0.1:8787"
+DEFAULT_URL = API_URL
 
 
 def make_client(base_url: str | None = None) -> httpx.AsyncClient:

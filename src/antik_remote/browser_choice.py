@@ -8,6 +8,8 @@ from contextlib import closing
 from pathlib import Path
 from typing import Literal, get_args
 
+from antik_remote.config import BRAVE_PORT, url_for
+
 # Browsers that can play the DRM-protected streams. Chromium's open-source build ships without Widevine.
 BrowserChoice = Literal["default", "safari", "chrome", "edge", "firefox", "chromium", "brave", "opera", "vivaldi"]
 CHOICES = get_args(BrowserChoice)
@@ -185,17 +187,17 @@ def brave_running() -> bool:
 
 
 # Brave is controlled through its remote-debugging port, so the app uses your normal running Brave and profile.
-BRAVE_DEBUG_PORT = 9222
+BRAVE_DEBUG_PORT = BRAVE_PORT
 # Start through macOS (open), not the binary from Terminal: a Terminal launch cannot unlock the saved passwords.
 BRAVE_START_COMMAND = f'open -a "Brave Browser" --args --remote-debugging-port={BRAVE_DEBUG_PORT}'
 
 
-def brave_debug_ready(port: int = BRAVE_DEBUG_PORT) -> bool:
+def brave_debug_ready(port: int = BRAVE_PORT) -> bool:
     """True when a Brave started with remote debugging answers on localhost."""
     import urllib.request
 
     try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/json/version", timeout=2) as response:
+        with urllib.request.urlopen(f"{url_for(port)}/json/version", timeout=2) as response:
             return response.status == 200
     except OSError:
         return False

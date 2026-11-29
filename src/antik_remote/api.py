@@ -27,6 +27,7 @@ from antik_remote.browser_choice import (
     save_selection,
 )
 from antik_remote.catalog import Channel, load_channels, search
+from antik_remote.config import API_PORT
 from antik_remote.paths import DATA_DIR
 from antik_remote.player import (
     BROWSER_ERRORS,
@@ -51,10 +52,15 @@ def api_token(directory: Path) -> str:
         with tempfile.NamedTemporaryFile(mode="w", dir=directory) as temporary:
             temporary.write(secrets.token_urlsafe(32) + "\n")
             temporary.flush()
+            os.chmod(temporary.name, 0o600)
             try:
                 os.link(temporary.name, token_path)
             except FileExistsError:
                 pass
+    mode = token_path.stat().st_mode & 0o777
+    if mode & 0o077:
+        LOG.warning("API token file %s was readable by others (mode %o); restricting it to 0600", token_path, mode)
+        os.chmod(token_path, 0o600)
     token = token_path.read_text().strip()
     if not token.isascii() or len(token) < 32:
         raise ValueError(f"Invalid API credential in {token_path}")
@@ -367,8 +373,10 @@ def main(argv=None) -> None:
     parser.add_argument("--browser", choices=CHOICES, default=None)
     # Localhost by default. Pass --host 0.0.0.0 only if the LAN must reach the API directly.
     parser.add_argument("--host", default="127.0.0.1", help="address to bind (default: 127.0.0.1)")
-    parser.add_argument("--port", type=int, default=8787)
+    parser.add_argument("--port", type=int, default=API_PORT)
     args = parser.parse_args(argv)
+    if args.host not in ("127.0.0.1", "localhost", "::1"):
+        LOG.warning("API reachable from the network without TLS; protect the port with a firewall.")
     from antik_remote.voice.models import install_all_in_background
 
     install_all_in_background()  # voice and command models download in the background on first start

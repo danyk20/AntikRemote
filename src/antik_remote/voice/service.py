@@ -21,6 +21,7 @@ import sounddevice as sd
 
 from antik_remote.catalog import load_channels
 from antik_remote.client import call, make_client
+from antik_remote.config import API_URL, LLM_URL, transcribe_cli
 from antik_remote.paths import DATA_DIR
 from antik_remote.voice import audio as audio_io
 from antik_remote.voice import logs
@@ -37,7 +38,7 @@ from antik_remote.voice.wakeword import OpenWakeWordDetector
 
 RATE = 16000
 FRAME = int(RATE * FRAME_SECONDS)  # 1280 samples, what openWakeWord expects
-DEFAULT_CANARY_CLI = Path.home() / "Documents/Projects/transcribe.cpp/build/bin/transcribe-cli"
+DEFAULT_CANARY_CLI = transcribe_cli()
 CLIPS = DATA_DIR / "clips"
 LOG_FILE = DATA_DIR / "voice.log"
 
@@ -112,8 +113,8 @@ def build_parser():
     parser.add_argument("--canary-cli", default=str(DEFAULT_CANARY_CLI))
     parser.add_argument("--threshold", type=float, default=0.35)
     parser.add_argument("--device", default=None, help="microphone device")
-    parser.add_argument("--api", default="http://127.0.0.1:8787")
-    parser.add_argument("--llm-url", default="http://127.0.0.1:8790", help="Gemma command service")
+    parser.add_argument("--api", default=API_URL)
+    parser.add_argument("--llm-url", default=LLM_URL, help="Gemma command service")
     parser.add_argument("--no-llm", action="store_true", help="do not use the Gemma command model")
     parser.add_argument("--no-mute", action="store_true", help="do not mute the TV while listening")
     parser.add_argument("--no-speech", action="store_true", help="do not say results aloud")

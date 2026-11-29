@@ -18,6 +18,7 @@ import sounddevice as sd
 
 from antik_remote.catalog import load_channels
 from antik_remote.client import call, make_client
+from antik_remote.config import API_URL, LLM_URL, transcribe_cli
 from antik_remote.paths import DATA_DIR
 from antik_remote.voice import audio as audio_io
 from antik_remote.voice.dialog import Dialog
@@ -89,12 +90,12 @@ def main():
     parser.add_argument("--threshold", type=float, default=0.35)
     parser.add_argument("--device", default=None)
     parser.add_argument("--no-mute", action="store_true", help="do not mute the TV while listening")
-    parser.add_argument("--api", default="http://127.0.0.1:8787")
-    parser.add_argument("--llm-url", default="http://127.0.0.1:8790", help="URL of the Gemma command service (llm_server.py)")
+    parser.add_argument("--api", default=API_URL)
+    parser.add_argument("--llm-url", default=LLM_URL, help="URL of the Gemma command service (llm_server.py)")
     parser.add_argument("--no-speech", action="store_true", help="do not say the executed command aloud")
     parser.add_argument("--no-chime", action="store_true", help="do not play a sound when Antik is heard")
     parser.add_argument("--no-llm", action="store_true", help="do not use the Gemma command model")
-    parser.add_argument("--canary-cli", default=str(Path.home() / "Documents/Projects/transcribe.cpp/build/bin/transcribe-cli"))
+    parser.add_argument("--canary-cli", default=str(transcribe_cli()))
     parser.add_argument("--canary-model", type=Path, default=None,
                         help="speech model; default: ANTIK_SPEECH_MODEL, else the Slovak model, else the English-tuned one")
     args = parser.parse_args()

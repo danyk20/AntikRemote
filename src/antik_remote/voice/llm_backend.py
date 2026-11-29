@@ -6,6 +6,7 @@ The import is lazy, so the rest of the project runs without it.
 
 from pathlib import Path
 
+from antik_remote.config import LLM_URL
 from antik_remote.paths import DATA_DIR
 
 DEFAULT_MODEL = DATA_DIR / "models/gemma-4-E4B-it-UD-Q2_K_XL.gguf"
@@ -30,7 +31,7 @@ class LlamaCppBackend:
 class RemoteBackend:
     """Client for llm_server.py, which runs the model in its own environment. Keeps the voice app free of llama-cpp."""
 
-    def __init__(self, url: str = "http://127.0.0.1:8790", timeout: float = 60.0):
+    def __init__(self, url: str = LLM_URL, timeout: float = 60.0):
         self.url = url.rstrip("/") + "/generate"
         self.timeout = timeout
 

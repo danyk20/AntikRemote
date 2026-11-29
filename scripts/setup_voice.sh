@@ -5,13 +5,27 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-TRANSCRIBE_DIR="$HOME/Documents/Projects/transcribe.cpp"
+TOOLS_DIR="${ANTIK_TOOLS_DIR:-$ROOT/.antik-remote/tools}"
+TRANSCRIBE_DIR="$TOOLS_DIR/transcribe.cpp"
 TRANSCRIBE_REV="4a4e08f99c62ae1036551c259477fe4f3127f092"   # the revision that runs on the iMac
-LLM_VENV="$HOME/llm-venv"
+LLM_VENV="$TOOLS_DIR/llm-venv"
+# Earlier installs kept these outside the project. Use them when they exist and the new location does not.
+LEGACY_TRANSCRIBE_DIR="$HOME/Documents/Projects/transcribe.cpp"
+LEGACY_LLM_VENV="$HOME/llm-venv"
 LLAMA_CPP_PYTHON="0.3.38"
 DONE_MARK="$ROOT/.antik-remote/setup-voice.done"
 
 log() { echo "[setup-voice] $*"; }
+
+mkdir -p "$TOOLS_DIR"
+if [ ! -x "$TRANSCRIBE_DIR/build/bin/transcribe-cli" ] && [ -x "$LEGACY_TRANSCRIBE_DIR/build/bin/transcribe-cli" ]; then
+  TRANSCRIBE_DIR="$LEGACY_TRANSCRIBE_DIR"
+  log "using the existing transcribe-cli in $LEGACY_TRANSCRIBE_DIR (legacy location)"
+fi
+if [ ! -x "$LLM_VENV/bin/python" ] && [ -x "$LEGACY_LLM_VENV/bin/python" ]; then
+  LLM_VENV="$LEGACY_LLM_VENV"
+  log "using the existing Gemma environment in $LEGACY_LLM_VENV (legacy location)"
+fi
 
 # Step 1: project environment (includes openwakeword and onnxruntime).
 log "step 1: project environment"

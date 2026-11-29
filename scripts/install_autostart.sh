@@ -6,7 +6,7 @@
 # They run in your logged-in session, which the browser and microphone need.
 # Usage: scripts/install_autostart.sh           install and start now
 #        scripts/install_autostart.sh --remove  stop and remove them
-# Set BRAVE_PORT=<port> to use another port; the API's brave choice expects 9222 unless its code is changed.
+# Set ANTIK_BRAVE_PORT=<port> to use another port (default 9222); the API reads the same variable.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -14,7 +14,7 @@ AGENTS="$HOME/Library/LaunchAgents"
 LOGS="$ROOT/.antik-remote/logs"
 UID_NUM="$(id -u)"
 UV="$(command -v uv || true)"
-BRAVE_PORT="${BRAVE_PORT:-9222}"
+BRAVE_PORT="${ANTIK_BRAVE_PORT:-${BRAVE_PORT:-9222}}"
 
 # Earlier versions installed separate api, llm and voice items. Remove them so nothing starts twice.
 old_labels=(com.antik.remote.api com.antik.remote.llm com.antik.remote.voice)

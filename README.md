@@ -107,8 +107,10 @@ scripts/setup_voice.sh
 The script does four things, and skips any step that is already done:
 
 1. Installs the project environment with `uv sync --locked --python 3.12`.
-2. Creates `~/llm-venv` and installs `llama-cpp-python 0.3.38` (CPU only) for the Gemma command service.
-3. Clones [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) at a pinned revision into `~/Documents/Projects/transcribe.cpp` and builds `transcribe-cli` (CPU only).
+2. Creates `.antik-remote/tools/llm-venv` and installs `llama-cpp-python 0.3.38` (CPU only) for the Gemma command service.
+3. Clones [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) at a pinned revision into `.antik-remote/tools/transcribe.cpp` and builds `transcribe-cli` (CPU only).
+
+The tools live in the project's `.antik-remote/tools` folder by default. An install from an earlier version kept them in `~/llm-venv` and `~/Documents/Projects/transcribe.cpp`. The script and the app still use those folders when they exist and the new location does not, and the script logs which one it uses. Set `ANTIK_TOOLS_DIR` to move the tools folder, or `ANTIK_TRANSCRIBE_CLI` and `ANTIK_LLM_PYTHON` to point at the executables directly.
 4. Writes `.antik-remote/setup-voice.done` when everything is in place. Delete that file to run the setup again.
 
 The first build compiles two libraries and takes several minutes.
@@ -142,7 +144,7 @@ Start the API, the Gemma command service, and the voice service, each in its own
 
 ```sh
 uv run --locked antik_api.py
-~/llm-venv/bin/python -m antik_voice.llm_server --port 8790
+.antik-remote/tools/llm-venv/bin/python -m antik_voice.llm_server --port 8790
 uv run --locked python -m antik_voice
 ```
 
@@ -402,6 +404,17 @@ Environment variables:
 | --- | --- | --- |
 | `ANTIK_URL` | `http://127.0.0.1:8787` | API base URL |
 | `ANTIK_TOKEN` | contents of `.antik-remote/token` | Bearer token. The token is never returned or logged |
+
+Configuration (set in the environment before starting a service; see `src/antik_remote/config.py`):
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `ANTIK_API_PORT` | `8787` | API port, also used by the voice service |
+| `ANTIK_LLM_PORT` | `8790` | Gemma command service port |
+| `ANTIK_BRAVE_PORT` | `9222` | Brave remote-debugging port |
+| `ANTIK_TOOLS_DIR` | `.antik-remote/tools` | Folder for transcribe.cpp and the Gemma environment |
+| `ANTIK_TRANSCRIBE_CLI` | `<tools>/transcribe.cpp/build/bin/transcribe-cli`, else the legacy build | Path to transcribe-cli |
+| `ANTIK_LLM_PYTHON` | `<tools>/llm-venv/bin/python`, else `~/llm-venv/bin/python` | Python of the Gemma service |
 
 The tools are `list_channels`, `play_channel`, `get_status`, `set_volume`, `change_volume`, `set_muted`, `set_fullscreen`, `set_sleep_timer`, `cancel_sleep_timer`, `stop_playback`, `get_browser`, and `set_browser`. `stop_playback` is a workaround that sets a sleep timer of about 1.2 seconds because the API has no stop endpoint. `set_browser` saves the selection the same way as `PUT /v1/browser`, so it persists across API restarts.
 

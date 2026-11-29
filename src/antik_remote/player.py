@@ -20,6 +20,7 @@ from antik_remote.browser_choice import (
     launch_options,
 )
 from antik_remote.catalog import Channel
+from antik_remote.config import url_for
 from antik_remote.keep_awake import KeepAwake
 from antik_remote.native_browser import PLAY_BUTTON, NativeTab, start_driver
 from antik_remote.safari_browser import SafariTab
@@ -161,7 +162,7 @@ class Player:
             if not brave_debug_ready():
                 raise BrowserSetupError(
                     "Brave is not running with remote control. Quit Brave, then start it with: " + BRAVE_START_COMMAND)
-            attached = await self.runtime.chromium.connect_over_cdp(f"http://127.0.0.1:{BRAVE_DEBUG_PORT}")
+            attached = await self.runtime.chromium.connect_over_cdp(url_for(BRAVE_DEBUG_PORT))
             self.attached = True
             self.context = attached.contexts[0] if attached.contexts else await attached.new_context()
             self.page = self._existing_tab(self.context.pages)

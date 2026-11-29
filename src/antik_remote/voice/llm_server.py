@@ -1,7 +1,8 @@
 """Local HTTP service for the Gemma command model.
 
-Run it from the environment that has llama-cpp-python (on the iMac: ~/llm-venv), from the project folder:
-  ~/llm-venv/bin/python -m antik_voice.llm_server --port 8790
+Run it from the environment that has llama-cpp-python (the default is in .antik-remote/tools, see config.py),
+from the project folder:
+  <llm-python> -m antik_voice.llm_server --port 8790
 It listens on 127.0.0.1 only and answers POST /generate with {"prompt": ...} -> {"text": ...}.
 """
 
@@ -10,6 +11,7 @@ import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from antik_remote.config import LLM_PORT, url_for
 from antik_remote.voice.llm_backend import DEFAULT_MODEL, LlamaCppBackend
 
 
@@ -37,11 +39,11 @@ def make_handler(backend):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", type=Path, default=DEFAULT_MODEL)
-    parser.add_argument("--port", type=int, default=8790)
+    parser.add_argument("--port", type=int, default=LLM_PORT)
     args = parser.parse_args()
     backend = LlamaCppBackend(args.model)
     server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(backend))
-    print(f"llm server on 127.0.0.1:{args.port}", flush=True)
+    print(f"llm server on {url_for(args.port)}", flush=True)
     server.serve_forever()
 
 

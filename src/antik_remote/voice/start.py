@@ -16,14 +16,13 @@ import sys
 import time
 from pathlib import Path
 
+from antik_remote.config import API_PORT, LLM_PORT, llm_python, url_for
 from antik_remote.paths import PROJECT_ROOT
 from antik_remote.voice.service import api_reachable
 from antik_remote.voice.service import main as voice_main
 
 PROJECT = PROJECT_ROOT
-DEFAULT_LLM_PYTHON = Path.home() / "llm-venv/bin/python"
-LLM_PORT = 8790
-API_PORT = 8787
+DEFAULT_LLM_PYTHON = llm_python()
 START_TIMEOUT = 30.0
 
 
@@ -52,7 +51,7 @@ def wait_for_api(api, timeout=START_TIMEOUT, process=None):
 def start_children(launcher):
     """Start the API and the Gemma service. Return the processes this launcher owns."""
     children = []
-    api = f"http://127.0.0.1:{launcher.api_port}"
+    api = url_for(launcher.api_port)
     if api_reachable(api):
         print(f"[start] API already running at {api}; reusing it", flush=True)
     else:
@@ -92,7 +91,7 @@ def main(argv=None):
     launcher, voice_args = split_args(argv)
     os.chdir(PROJECT)  # the voice service keeps its files under .antik-remote in the project folder
     if "--api" not in voice_args:
-        voice_args = ["--api", f"http://127.0.0.1:{launcher.api_port}"] + voice_args
+        voice_args = ["--api", url_for(launcher.api_port)] + voice_args
 
     children = []
     try:
