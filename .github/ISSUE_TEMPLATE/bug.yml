@@ -1,0 +1,55 @@
+name: Bug report
+description: Report a problem with ANTIK Remote
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Do not include tokens, browser profiles or other private data.
+        For security issues, follow SECURITY.md instead of opening an issue.
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What went wrong?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Numbered steps, including the API call or voice command if relevant.
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: antik-doctor output
+      description: Run `uv run antik-doctor` in the project folder and paste the full output.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: "e.g. 14.5"
+    validations:
+      required: true
+  - type: input
+    id: mac-model
+    attributes:
+      label: Mac model
+      description: Model name and chip (Intel or Apple Silicon), for example "iMac (5K, 27-inch, 2015), Intel".
+    validations:
+      required: true

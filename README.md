@@ -1,6 +1,19 @@
 # ANTIK Remote
 
+Unofficial project. Not affiliated with or endorsed by ANTIK Telecom.
+
 ANTIK Remote plays ANTIK WebTV on a computer with a graphical desktop. Its HTTP API lets you search and switch channels, control player volume and fullscreen, and set a sleep timer. You can call the API from the TV computer, another computer, or an AI agent that can make HTTP requests.
+
+## Quick start
+
+```sh
+git clone <repository-url> ~/AntikRemote
+cd ~/AntikRemote
+scripts/install.sh
+uv run antik-doctor
+```
+
+`scripts/install.sh` installs voice control by default. Use `scripts/install.sh --no-voice` to skip it, and `scripts/install.sh --browser NAME` to choose the playback browser (for example `safari`, `chrome` or `brave`). `uv run antik-doctor` checks the installation and prints what still needs attention.
 
 ## Requirements
 
@@ -10,7 +23,16 @@ ANTIK Remote plays ANTIK WebTV on a computer with a graphical desktop. Its HTTP 
 - An installed supported browser. Safari is available on macOS. Chrome, Edge, Brave, Opera, Vivaldi, and Firefox are also selectable. Chromium is selectable but its open-source build has no DRM support, so DRM channels will not play in it.
 - An ANTIK account and appropriate subscription for channels that require them. Guest viewing may be limited.
 
-The commands below use a macOS or Linux terminal. Run them from the directory containing this README. On first run, `uv` creates the virtual environment and installs the locked dependencies.
+## Compatibility
+
+| Item | Supported |
+| --- | --- |
+| macOS | macOS 12 or newer (current releases included) |
+| Hardware | Intel Macs, including the 2015 iMac 5K, and Apple Silicon Macs |
+| Voice control | Intel: CPU only. Apple Silicon: Metal acceleration |
+| Python | 3.12, installed and managed by `uv` |
+
+The commands below use the macOS Terminal. Run them from the directory containing this README. On first run, `uv` creates the virtual environment and installs the locked dependencies.
 
 ## Run on the TV computer
 
@@ -58,7 +80,7 @@ For the `chromium` choice, install Playwright's browser with `uv run --locked pl
 
 On macOS, Safari playback uses a dedicated tab in your regular Safari session, including its existing ANTIK login. Enable **Allow JavaScript from Apple Events** in Safari's Develop → Developer Settings, and allow your terminal to control Safari if macOS asks. The app identifies its tab using a marker and the sleep timer closes that tab. [Safari developer settings](https://developer.apple.com/documentation/safari-developer-tools/developer-settings)
 
-Safari fullscreen entry uses a native mouse click. On macOS 27, enable **Device Control and Data Access** for the Python application in System Settings → Privacy & Security. On earlier macOS versions, the setting is called **Accessibility**. For the Python 3.13 installation used in this project, the application is at `/Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app`. The fullscreen request brings Safari to the foreground and moves the pointer to the player. The catalog scraper uses Safari WebDriver when Safari is selected, so use `uv run --locked refresh_channels.py --browser chrome` to refresh independently of the playback tab.
+Safari fullscreen entry uses a native mouse click. On macOS 27, enable **Device Control and Data Access** for the Python application in System Settings → Privacy & Security. On earlier macOS versions, the setting is called **Accessibility**. Grant the permission to the Python that runs the service; `uv run antik-doctor` prints its path. The fullscreen request brings Safari to the foreground and moves the pointer to the player. The catalog scraper uses Safari WebDriver when Safari is selected, so use `uv run --locked refresh_channels.py --browser chrome` to refresh independently of the playback tab.
 
 Chrome, Edge, and Firefox use separate playback profiles under `.antik-remote/`. Chrome keeps the existing `chrome-profile` directory. For subscription viewing, sign in inside the managed browser where supported. Guest playback can be time-limited.
 
@@ -234,18 +256,18 @@ ANTIK Remote is licensed under the MIT License. See [LICENSE](LICENSE).
 
 ## Connect from another computer
 
-These examples use a macOS or Linux shell. The TV computer must accept SSH connections from the controller. On macOS that requires Remote Login for the SSH user. Substitute your SSH destination and the project location as needed. A LAN IP or VPN hostname also works when the .local name does not resolve.
+These examples use the macOS Terminal. The TV computer must accept SSH connections from the controller. On macOS that requires Remote Login for the SSH user. Substitute your SSH destination and the project location as needed. A LAN IP or VPN hostname also works when the .local name does not resolve.
 
 Open the tunnel in one terminal and leave it running.
 
 ```sh
-ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8787:127.0.0.1:8787 danielkosc@M2-MacBook-Pro-4376.local
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8787:127.0.0.1:8787 you@tv-mac.local
 ```
 
 In a second terminal on the controlling computer, read the per-installation API token over SSH. It is generated at first startup and stored with owner-only file permissions. Keep the token and browser profiles private. Replace the SSH destination and project path if they differ on your TV computer.
 
 ```sh
-ANTIK_TOKEN="$(ssh danielkosc@M2-MacBook-Pro-4376.local 'cat ~/Documents/Projects/AntikRemote/.antik-remote/token')"
+ANTIK_TOKEN="$(ssh you@tv-mac.local 'cat ~/AntikRemote/.antik-remote/token')"
 API=http://127.0.0.1:8787
 ```
 
@@ -423,3 +445,18 @@ Run the unit tests with:
 ```sh
 uv run --locked python -m unittest -v tests/test_mcp.py
 ```
+
+## Uninstall
+
+Remove the autostart items, then delete the project folder:
+
+```sh
+scripts/install_autostart.sh --uninstall
+rm -rf ~/AntikRemote
+```
+
+`--uninstall` stops and removes every `com.antik.remote.*` item. Delete the folder only when you no longer need the saved browser profiles and token.
+
+## API stability
+
+The `/v1` HTTP API changes only additively: new endpoints and new optional response fields may be added, but existing endpoints, fields and their meanings are not renamed, removed or changed within version 1.x. Breaking changes would require a new API version.

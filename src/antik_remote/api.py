@@ -17,6 +17,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
 
+from antik_remote import __version__
 from antik_remote.browser_choice import (
     CHOICES,
     BrowserChoice,
@@ -105,6 +106,7 @@ class SetTimer(BaseModel):
 
 class PlaybackStatus(Status):
     timer: TimerStatus | None = None
+    version: str = __version__
 
 
 def create_app(directory: Path = DATA, browser: str | None = None) -> FastAPI:
