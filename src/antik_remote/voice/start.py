@@ -18,11 +18,13 @@ from pathlib import Path
 
 from antik_remote.config import API_PORT, LLM_PORT, llm_python, url_for
 from antik_remote.paths import PROJECT_ROOT
+from antik_remote.voice.models import MODELS_DIR
 from antik_remote.voice.service import api_reachable
 from antik_remote.voice.service import main as voice_main
 
 PROJECT = PROJECT_ROOT
 DEFAULT_LLM_PYTHON = llm_python()
+GEMMA_MODEL = MODELS_DIR / "gemma-4-E4B-it-UD-Q2_K_XL.gguf"  # optional command model, downloaded by name
 START_TIMEOUT = 30.0
 
 
@@ -68,6 +70,10 @@ def start_children(launcher):
         if not launcher.llm_python.exists():
             print(f"[start] {launcher.llm_python} not found; starting without the Gemma service "
                   "(run scripts/setup_voice.sh to add it)", flush=True)
+        elif not GEMMA_MODEL.exists():
+            print(f"[start] Gemma model not installed ({GEMMA_MODEL.name}); voice control works without it. "
+                  "Add it with: uv run --locked python -m antik_voice.models gemma-4-E4B-it-UD-Q2_K_XL.gguf",
+                  flush=True)
         else:
             print(f"[start] starting Gemma command service on port {LLM_PORT}", flush=True)
             children.append(subprocess.Popen(
