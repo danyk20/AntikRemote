@@ -7,7 +7,7 @@ ANTIK Remote plays ANTIK WebTV on a computer with a graphical desktop. Its HTTP 
 ## Quick start
 
 ```sh
-git clone <repository-url> ~/AntikRemote
+git clone https://github.com/danyk20/AntikRemote.git ~/AntikRemote
 cd ~/AntikRemote
 scripts/install.sh
 uv run antik-doctor
