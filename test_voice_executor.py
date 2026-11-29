@@ -1,10 +1,10 @@
 import asyncio
 import unittest
 
+from antik_voice.dialog import CONFIDENT, Dialog
 from antik_voice.executor import run
 from antik_voice.intents import Intent
 from antik_voice.llm import confidence_of, validate
-from antik_voice.dialog import CONFIDENT, Dialog
 from catalog import load_channels
 
 

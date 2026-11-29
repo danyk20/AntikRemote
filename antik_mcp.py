@@ -9,7 +9,8 @@ from typing import Literal
 
 from mcp.server.mcpserver import MCPServer
 
-from antik_client import call as _call, make_client
+from antik_client import call as _call
+from antik_client import make_client
 
 BROWSERS = Literal["default", "safari", "chrome", "edge", "firefox", "chromium", "brave", "opera", "vivaldi"]
 

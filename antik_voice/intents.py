@@ -6,7 +6,6 @@ Short words must match exactly. Longer words may differ slightly, so speech-reco
 """
 
 import difflib
-import re
 from dataclasses import dataclass, field
 
 from catalog import Channel, normalize

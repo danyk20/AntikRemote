@@ -66,6 +66,7 @@ class SetupOnceTests(unittest.TestCase):
 class RetentionTests(unittest.TestCase):
     def test_deletes_only_recordings_older_than_a_day(self):
         import os
+
         from antik_voice import retention
 
         with tempfile.TemporaryDirectory() as tmp:

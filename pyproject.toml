@@ -40,3 +40,46 @@ environments = ["sys_platform == 'darwin'"]
 # cryptography 49+ ships no macOS x86_64 wheels, so the 2015 iMac (macOS 12, Intel) would build from source
 # and fail without OpenSSL headers. 48.x still has universal2 wheels.
 constraint-dependencies = ["cryptography<49"]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.8"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
+
+[tool.pytest.ini_options]
+python_files = ["test_*.py"]
+testpaths = ["."]
+norecursedirs = [".venv", ".antik-remote", "scripts"]
+markers = ["hardware: needs mic/browser/network"]
+addopts = "-m 'not hardware'"
+
+# Existing code predates the lint config. These are narrow exemptions for
+# long lines and a few patterns that are intentional here; behavior is unchanged.
+[tool.ruff.lint.per-file-ignores]
+"antik_api.py" = ["B904"]
+"antik_voice/intents.py" = ["B905", "E501"]
+"bench_llm.py" = ["B905"]
+"player.py" = ["E501", "F841"]
+"scripts/train_wakeword.py" = ["E402", "E501"]
+"scripts/fetch_wakeword_data.py" = ["E501"]
+"test_voice_executor.py" = ["E501", "E702", "F841"]
+"test_voice_intents.py" = ["E731"]
+"test_voice_listener.py" = ["E501"]
+"test_voice_models.py" = ["E501"]
+"antik_voice/dialog.py" = ["E501"]
+"antik_voice/executor.py" = ["E501"]
+"antik_voice/listener.py" = ["E501"]
+"antik_voice/models.py" = ["E501"]
+"antik_voice/start.py" = ["E501"]
+"antik_voice/stt.py" = ["E501"]
+"antik_voice/trial.py" = ["E501"]
+"antik_voice/tv.py" = ["E501"]
+"antik_voice/wakeword_training.py" = ["E501"]
+"bench_dialog.py" = ["E501"]
+"bench_stt.py" = ["E501"]
+"safari_browser.py" = ["E501"]

@@ -14,7 +14,6 @@ alarm rate on the validation set. Ten takes are held out and never trained on, t
 
 import argparse
 import json
-import os
 import random
 import time
 import wave

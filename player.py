@@ -1,5 +1,5 @@
-import logging
 import asyncio
+import logging
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -15,7 +15,7 @@ from selenium.common.exceptions import WebDriverException
 from browser_choice import BRAVE_DEBUG_PORT, BRAVE_START_COMMAND, BrowserSetupError, brave_debug_ready, launch_options
 from catalog import Channel
 from keep_awake import KeepAwake
-from native_browser import NativeTab, PLAY_BUTTON, start_driver
+from native_browser import PLAY_BUTTON, NativeTab, start_driver
 from safari_browser import SafariTab
 
 BROWSER_ERRORS = (BrowserError, WebDriverException)

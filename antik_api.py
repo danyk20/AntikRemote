@@ -18,14 +18,26 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
 
 from browser_choice import (
-    BrowserChoice, BrowserSetupError, CHOICES, configured_choice, load_selection, resolve_browser, save_selection,
+    CHOICES,
+    BrowserChoice,
+    BrowserSetupError,
+    configured_choice,
+    load_selection,
+    resolve_browser,
+    save_selection,
 )
 from catalog import Channel, load_channels, search
 from player import (
-    AudioConflict, AudioState, BROWSER_ERRORS, FullscreenConflict, PlaybackInterrupted, Player, Status,
+    BROWSER_ERRORS,
+    AudioConflict,
+    AudioState,
+    FullscreenConflict,
+    PlaybackInterrupted,
+    Player,
+    Status,
 )
-from sleep_timer import SleepTimer, TimerStatus
 from safari_browser import SafariError
+from sleep_timer import SleepTimer, TimerStatus
 
 DATA = Path(__file__).resolve().parent / ".antik-remote"
 LOG = logging.getLogger("uvicorn.error")

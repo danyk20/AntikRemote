@@ -13,9 +13,8 @@ from playwright.sync_api import sync_playwright
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 
-from browser_choice import CHOICES, launch_options, configured_choice, resolve_browser
+from browser_choice import CHOICES, configured_choice, launch_options, resolve_browser
 from native_browser import start_driver
-
 
 GUIDE = "https://webtv.sk/tv"
 OUTPUT = Path(__file__).with_name("channels.json")

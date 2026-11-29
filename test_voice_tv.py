@@ -3,8 +3,9 @@ import unittest
 
 import httpx
 
-from antik_voice.tv import TvAudio
 import antik_client
+from antik_voice.tv import TvAudio
+
 
 class TvAudioTests(unittest.TestCase):
     def setUp(self):

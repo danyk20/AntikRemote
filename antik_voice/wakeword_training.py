@@ -15,8 +15,8 @@ Presets (more takes and longer training give better detection):
 """
 
 import argparse
-import os
 import json
+import os
 import platform
 import shutil
 import subprocess

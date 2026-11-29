@@ -21,10 +21,10 @@ import sounddevice as sd
 
 from antik_client import call, make_client
 from antik_voice import audio as audio_io
+from antik_voice import logs
 from antik_voice.dialog import Dialog
 from antik_voice.executor import run as run_command
 from antik_voice.intents import parse
-from antik_voice import logs
 from antik_voice.listener import FRAME_SECONDS, Listener, ListenerConfig
 from antik_voice.llm_backend import RemoteBackend
 from antik_voice.models import resolve_speech_model, resolve_wakeword_model
