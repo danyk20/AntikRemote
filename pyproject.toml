@@ -2,7 +2,7 @@
 name = "antik-remote"
 version = "0.1.0"
 description = "ANTIK WebTV channel discovery and browser control"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.165.0",
     "httpx>=0.27",
@@ -17,6 +17,8 @@ dependencies = [
 ]
 
 [tool.uv]
+# The app runs on macOS only, so the lock covers macOS. openwakeword would otherwise pull tflite-runtime on Linux, which has no Python 3.12 wheel.
+environments = ["sys_platform == 'darwin'"]
 # cryptography 49+ ships no macOS x86_64 wheels, so the 2015 iMac (macOS 12, Intel) would build from source
 # and fail without OpenSSL headers. 48.x still has universal2 wheels.
 constraint-dependencies = ["cryptography<49"]

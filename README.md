@@ -4,8 +4,9 @@ ANTIK Remote plays ANTIK WebTV on a computer with a graphical desktop. Its HTTP 
 
 ## Requirements
 
-- A computer connected to the screen and logged into its graphical desktop.
-- Internet access, [uv](https://docs.astral.sh/uv/getting-started/installation/), and Python 3.11 or newer. `uv` can install Python if needed.
+- A Mac (macOS 12 or newer) logged into its graphical desktop, with a microphone for voice control.
+- Internet access, [uv](https://docs.astral.sh/uv/getting-started/installation/), and Python 3.12. `uv` can install Python if needed.
+- For voice control: Xcode command-line tools (`xcode-select --install`), `git`, and at least 10 GB of free disk space for models and build files.
 - An installed supported browser. Safari is available on macOS. Chrome, Edge, Brave, Opera, Vivaldi, and Firefox are also selectable. Chromium is selectable but its open-source build has no DRM support, so DRM channels will not play in it.
 - An ANTIK account and appropriate subscription for channels that require them. Guest viewing may be limited.
 
@@ -81,20 +82,118 @@ Brave must stay started with this option while the app plays. The API reports "B
 
 Leave the port on localhost. Any program on the computer can control a Brave that has it open.
 
-## Voice control models
+## Voice control
 
-The first start downloads the voice and command models in the background into `.antik-remote/models/`. Each download is checked against its SHA-256 before it is used, and the API keeps working while they download.
+Voice control listens for the wake word "Antik", transcribes the command in Slovak, and runs it through this API. Everything runs on the Mac: no audio leaves the computer.
 
-- **Default speech model:** `canary-1b-v2-sk-F32.gguf`, tuned for Slovak.
-- **English option:** `canary-1b-v2-F16.gguf`, the multilingual base model, better tuned for English. Start the voice trial with it like this:
+### Set up
+
+Run once from the project folder. The app runs this step by itself on its first start, in the background, and writes its progress to `.antik-remote/setup-voice.log`:
 
 ```sh
-ANTIK_SPEECH_MODEL=.antik-remote/models/canary-1b-v2-F16.gguf ~/oww-venv/bin/python -m antik_voice.trial --model .antik-remote/wakeword/model/antik_v2.onnx
+scripts/setup_voice.sh
 ```
 
-- **Command model:** `gemma-4-E4B-it-UD-Q2_K_XL.gguf`.
+The script does four things, and skips any step that is already done:
 
-Both speech models are downloaded by default, so switching needs no download.
+1. Installs the project environment with `uv sync --locked --python 3.12`.
+2. Creates `~/llm-venv` and installs `llama-cpp-python 0.3.38` (CPU only) for the Gemma command service.
+3. Clones [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) at a pinned revision into `~/Documents/Projects/transcribe.cpp` and builds `transcribe-cli` (CPU only).
+4. Writes `.antik-remote/setup-voice.done` when everything is in place. Delete that file to run the setup again.
+
+The first build compiles two libraries and takes several minutes.
+
+### Models
+
+The models are downloaded into `.antik-remote/models/` on first start. Each file is checked against a SHA-256 checksum before it is used.
+
+| File | Purpose | Source |
+| --- | --- | --- |
+| `canary-1b-v2-sk-F32.gguf` | Slovak speech (default) | Not yet published. See below. |
+| `canary-1b-v2-F16.gguf` | Multilingual speech, better for English | [handy-computer/canary-1b-v2-gguf](https://huggingface.co/handy-computer/canary-1b-v2-gguf) |
+| `gemma-4-E4B-it-UD-Q2_K_XL.gguf` | Command model for free-form requests | [unsloth/gemma-4-E4B-it-GGUF](https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF) |
+| `wakeword/antik_v2.onnx` (+ `.data`) | Wake word "Antik" | Not yet published. See below. |
+
+The Slovak speech model and the wake-word model have no public download yet. Until they are published, the service uses the English-tuned speech model if it is present and reports any missing file at start. To check the setup without listening:
+
+```sh
+uv run --locked python -m antik_voice --check
+```
+
+To use the English-tuned speech model instead of the Slovak one:
+
+```sh
+ANTIK_SPEECH_MODEL=.antik-remote/models/canary-1b-v2-F16.gguf uv run --locked python -m antik_voice
+```
+
+### Run
+
+Start the API, the Gemma command service, and the voice service, each in its own Terminal window from the project folder:
+
+```sh
+uv run --locked antik_api.py
+~/llm-venv/bin/python -m antik_voice.llm_server --port 8790
+uv run --locked python -m antik_voice
+```
+
+The Gemma service is optional. Without it, start the voice service with `--no-llm`.
+
+The service prints "listening" when it is ready. Say "Antik", wait for the chime, then say the command, for example "Prepni na Joj" (switch to JOJ) or "Zapni zvuk" (sound on). When the command is done the service says the result in Slovak. Ctrl+C stops it.
+
+Options (see `python -m antik_voice --help`):
+
+- `--no-mute`: keep the TV's sound on while listening.
+- `--no-speech`, `--no-chime`: silence the spoken result or the sounds.
+- `--no-llm`: use only the built-in command grammar, without the Gemma model.
+- `--keep-clips`: keep the recorded commands (see Privacy).
+- `--device NAME`: choose the microphone.
+
+Voice commands use the same API as everything else, so the Brave setup below applies.
+
+### Train your own wake word
+
+The wake word "Antik" works best when it is recorded in your own voice and room. Plan about 10 minutes for the 70 takes.
+
+1. Open Terminal in the project folder and start recording:
+
+   ```sh
+   uv run --locked python -m antik_voice.wakeword_training record
+   ```
+
+2. For each take, the prompt shows its number. Press Enter, then say "Antik" once, clearly, within 2.5 seconds. Vary your distance, speed and volume across takes.
+3. A take that is too quiet, clipped, or cut short is saved but reported. Redo it with `--redo N`, where N is the take number.
+4. The recorder asks for at least 70 valid takes. Stop with Ctrl+C at any time: the takes already recorded are kept.
+5. Check the result at any time:
+
+   ```sh
+   uv run --locked python -m antik_voice.wakeword_training status
+   ```
+
+Takes are stored in `.antik-remote/wakeword/takes/`, with a `manifest.json` file. To add more takes or retrain later, run `record` again: numbering continues from the last take.
+
+Training from the takes uses the `train` command, which needs a trainer script and the openWakeWord training data. That trainer is not in the repo yet, so `train` currently stops with "trainer missing". This is the next step before the wake word can be retrained from the takes.
+
+### Privacy
+
+- The microphone is always listening, but audio is only recorded after the wake word.
+- Each command clip is deleted right after it is transcribed, unless you start the service with `--keep-clips`.
+- Kept clips and old trial recordings are deleted automatically after 24 hours. The service checks at start and then every hour.
+- Logs are written to `.antik-remote/voice.log`. They contain the transcribed text of commands, not audio.
+
+### Troubleshooting
+
+- **"wake-word model missing" or "speech model missing":** the model is not installed yet. Run `--check` to see which one, and see the Models section.
+- **"transcribe-cli not found":** run `scripts/setup_voice.sh`, or delete `.antik-remote/setup-voice.done` and start the app again.
+- **"ANTIK API not reachable":** start `antik_api.py` first. Voice commands fail until it runs.
+- **Nothing happens after "Antik":** check the microphone with `--device`, and look at `.antik-remote/voice.log`.
+- **Setup failed:** read `.antik-remote/setup-voice.log`.
+
+### Licenses and attribution
+
+- Canary 1B v2 (NVIDIA) and the Slovak fine-tune by KInIT are licensed under CC-BY-4.0.
+- Gemma 4 E4B (GGUF by Unsloth) is listed as Apache-2.0 on its Hugging Face page.
+- The other components and their licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- The wake-word model and the Slovak speech model are trained for this project and are not yet published.
 
 ## Connect from another computer
 

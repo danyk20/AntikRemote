@@ -1,4 +1,5 @@
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -60,6 +61,26 @@ class SetupOnceTests(unittest.TestCase):
             mark = Path(tmp) / "done"
             mark.write_text("x")
             self.assertEqual(models.run_setup_once(script=Path("/nonexistent.sh"), mark=mark, log=Path(tmp) / "log"), "present")
+
+
+class RetentionTests(unittest.TestCase):
+    def test_deletes_only_recordings_older_than_a_day(self):
+        import os
+        from antik_voice import retention
+
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            old, new, note = folder / "old.wav", folder / "new.wav", folder / "note.txt"
+            for path in (old, new, note):
+                path.write_bytes(b"x")
+            now = time.time()
+            os.utime(old, (now - 25 * 3600, now - 25 * 3600))
+            os.utime(new, (now - 3600, now - 3600))
+            os.utime(note, (now - 99 * 3600, now - 99 * 3600))
+            self.assertEqual(retention.prune_old_recordings([folder], now=now), 1)
+            self.assertFalse(old.exists())
+            self.assertTrue(new.exists())
+            self.assertTrue(note.exists())  # only .wav recordings are removed
 
 
 if __name__ == "__main__":
