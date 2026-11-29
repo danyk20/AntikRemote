@@ -35,7 +35,7 @@ GROUPS: dict[str, set[str]] = {
     "off": {"vypni", "vypnut", "off", "koniec", "ukonci", "ukoncit", "exit"},
     "fullscreen": {"fullscreen", "full", "celu", "cela", "plnu", "plna", "plny"},
     # "obrazovka" alone means the screen itself: "vypni obrazovku" turns the display off.
-    "display": {"obrazovk", "screen", "displej", "display", "monitor"},
+    "display": {"obrazovk", "screen", "displej", "display", "monitor", "televizor", "televizora"},
     "timer": {"casovac", "minut", "minuty", "minute", "minutes", "min", "sleep", "spanok"},
     "cancel": {"zrus", "zrusit", "cancel"},
     "status": {"bezi", "status", "playing"},
@@ -120,6 +120,8 @@ def parse(text: str) -> Intent:
         if not numbers:
             return Intent("screen_off")
         return Intent("unknown", {"text": text})
+    if has("display") and has("on") and not has("fullscreen") and not numbers:
+        return Intent("screen_on")
 
     if has("cancel") and has("timer") and not numbers:
         return Intent("cancel_timer")

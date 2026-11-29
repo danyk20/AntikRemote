@@ -16,9 +16,11 @@ Send = Callable[[str, str, dict | None], Awaitable[dict | None]]
 async def run(intent: Intent, send: Send, channels: dict, screen=None) -> str:
     """Execute the intent and return a short Slovak result for the log or speech."""
     name, args = intent.name, intent.args
-    if name in ("screen_off", "screen_off_timer", "cancel_screen_timer"):
+    if name in ("screen_off", "screen_on", "screen_off_timer", "cancel_screen_timer"):
         if screen is None:
             return "Obrazovku sa nepodarilo ovládať."
+        if name == "screen_on":
+            return "Zapínam obrazovku." if screen.on() else "Obrazovku sa nepodarilo zapnúť."
         if name == "screen_off":
             return "Vypínam obrazovku." if screen.off_now() else "Obrazovku sa nepodarilo vypnúť."
         if name == "cancel_screen_timer":

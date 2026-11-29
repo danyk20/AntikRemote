@@ -17,6 +17,16 @@ class Screen:
         self._timer: threading.Timer | None = None
         self._lock = threading.Lock()
 
+    def on(self) -> bool:
+        """Wake the display by declaring user activity. The Mac must be awake for this to work."""
+        try:
+            result = self._runner(["caffeinate", "-u", "-t", "2"], timeout=10, check=False,
+                                  capture_output=True)
+        except (OSError, subprocess.SubprocessError) as error:
+            log.error("screen on failed: %s", error)
+            return False
+        return result.returncode == 0
+
     def off_now(self) -> bool:
         try:
             result = self._runner(["pmset", "displaysleepnow"], timeout=5, check=False,
