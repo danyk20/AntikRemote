@@ -94,7 +94,7 @@ After cloning the repository, run this once from the project folder. It checks t
 scripts/install.sh
 ```
 
-The voice models are not published yet. Copy `canary-1b-v2-sk-F32.gguf` (or `canary-1b-v2-F16.gguf`) and `wakeword/antik_v2.onnx` from a working install into `.antik-remote/models/` before or after running it. Until they are there, the API and Brave still start at login, and the voice service waits and retries every 5 minutes. Run `scripts/install.sh` again after copying them, or start it by hand with `uv run --locked python -m antik_voice.start`.
+The install script downloads the Slovak speech model (about 3.9 GB) from Hugging Face and checks it against its SHA-256 checksum. The wake-word model (`wakeword/antik_v2.onnx`) is not published yet. Copy it from a working install into `.antik-remote/models/wakeword/` (with its `.onnx.data` file). Until it is there, the API and Brave still start at login, and the voice service waits and retries every 5 minutes. Run `scripts/install.sh` again after copying it, or start it by hand with `uv run --locked python -m antik_voice.start`.
 
 ### Set up
 
@@ -119,12 +119,12 @@ The models are downloaded into `.antik-remote/models/` on first start. Each file
 
 | File | Purpose | Source |
 | --- | --- | --- |
-| `canary-1b-v2-sk-F32.gguf` | Slovak speech (default) | Not yet published. See below. |
+| `canary-1b-v2-sk-F32.gguf` | Slovak speech (default) | [danyk20/antik-canary-sk-gguf](https://huggingface.co/danyk20/antik-canary-sk-gguf) |
 | `canary-1b-v2-F16.gguf` | Multilingual speech, better for English | [handy-computer/canary-1b-v2-gguf](https://huggingface.co/handy-computer/canary-1b-v2-gguf) |
 | `gemma-4-E4B-it-UD-Q2_K_XL.gguf` | Command model for free-form requests | [unsloth/gemma-4-E4B-it-GGUF](https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF) |
-| `wakeword/antik_v2.onnx` (+ `.data`) | Wake word "Antik" | Not yet published. See below. |
+| `wakeword/antik_v2.onnx` (+ `.data`) | Wake word "Antik" | Not yet published. Copy from a working install. |
 
-The Slovak speech model and the wake-word model have no public download yet. Until they are published, the service uses the English-tuned speech model if it is present and reports any missing file at start. To check the setup without listening:
+The wake-word model has no public download yet. Until it is in place, the voice service reports it as missing at start. To check the setup without listening:
 
 ```sh
 uv run --locked python -m antik_voice --check
