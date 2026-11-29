@@ -352,4 +352,11 @@ if __name__ == "__main__":
     # One worker owns one Chrome profile and serializes player commands.
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--browser", choices=CHOICES, default=None)
-    uvicorn.run(create_app(browser=parser.parse_args().browser), host="0.0.0.0", port=8787)
+    # Localhost by default. Pass --host 0.0.0.0 only if the LAN must reach the API directly.
+    parser.add_argument("--host", default="127.0.0.1", help="address to bind (default: 127.0.0.1)")
+    parser.add_argument("--port", type=int, default=8787)
+    args = parser.parse_args()
+    from antik_voice.models import install_all_in_background
+
+    install_all_in_background()  # voice and command models download in the background on first start
+    uvicorn.run(create_app(browser=args.browser), host=args.host, port=args.port)

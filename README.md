@@ -19,7 +19,7 @@ From the project directory, run the following in the logged-in desktop session w
 uv run --locked antik_api.py
 ```
 
-The server listens on all network interfaces at `0.0.0.0:8787`, so other computers on the network can reach it. Every request needs the bearer token in `.antik-remote/token`, which is the only access control. Use a firewall if the port should not be reachable from the LAN. The first tune opens the browser registered on the TV computer for HTTPS links. On macOS the service asks Launch Services through NSWorkspace. Ctrl+C shuts down the service and its managed session.
+The server listens on `127.0.0.1:8787` only, so just the TV computer can reach it. Other computers connect through an SSH tunnel (see below). Every request needs the bearer token in `.antik-remote/token`, which is the only access control. To accept LAN connections directly, start it with `--host 0.0.0.0` and use a firewall to limit who can reach the port. Anyone on the network who can reach it still needs the token, and the API has no TLS. The first tune opens the browser registered on the TV computer for HTTPS links. On macOS the service asks Launch Services through NSWorkspace. Ctrl+C shuts down the service and its managed session.
 
 Open a second terminal on the TV computer, change to the project directory, and set up the API address and token:
 
@@ -80,6 +80,21 @@ curl -s http://127.0.0.1:9222/json/version
 Brave must stay started with this option while the app plays. The API reports "Brave is not running with remote control" when the port is closed. Turn off "Continue running background apps when Brave is closed" in Brave's System settings, so that quitting Brave really stops it.
 
 Leave the port on localhost. Any program on the computer can control a Brave that has it open.
+
+## Voice control models
+
+The first start downloads the voice and command models in the background into `.antik-remote/models/`. Each download is checked against its SHA-256 before it is used, and the API keeps working while they download.
+
+- **Default speech model:** `canary-1b-v2-sk-F32.gguf`, tuned for Slovak.
+- **English option:** `canary-1b-v2-F16.gguf`, the multilingual base model, better tuned for English. Start the voice trial with it like this:
+
+```sh
+ANTIK_SPEECH_MODEL=.antik-remote/models/canary-1b-v2-F16.gguf ~/oww-venv/bin/python -m antik_voice.trial --model .antik-remote/wakeword/model/antik_v2.onnx
+```
+
+- **Command model:** `gemma-4-E4B-it-UD-Q2_K_XL.gguf`.
+
+Both speech models are downloaded by default, so switching needs no download.
 
 ## Connect from another computer
 

@@ -1,7 +1,7 @@
 """Rule-based intent parser for Slovak and English voice commands.
 
 Words are normalised (case, accents, punctuation), then matched against a fixed vocabulary.
-Short words must match exactly. Longer words may differ slightly, so Whisper mistakes such as
+Short words must match exactly. Longer words may differ slightly, so speech-recognition mistakes such as
 "prekni" for "prepni" still map to the right command. Anything unclear becomes "unknown".
 """
 
@@ -20,16 +20,16 @@ DEFAULT_VOLUME_STEP = 10
 
 # Vocabulary groups. Words are already normalised (no accents, lower case).
 GROUPS: dict[str, set[str]] = {
-    "play": {"prepni", "prepnut", "prepnij", "pusti", "switch", "play"},
+    "play": {"prepni", "prepnut", "prepnij", "pretny", "pretni", "prepny", "pusti", "switch", "play"},
     "up": {"zvys", "zvysit", "hlasnejsie", "up", "louder", "zosil"},
     "down": {"zniz", "znizit", "uber", "ubrat", "tichsie", "down", "quieter", "lower"},
     "volume": {"hlasitost", "volume"},
-    # "stom" is a common Whisper mistake for "stlm"; it is listed exactly because fuzzy matching ties with "stop".
+    # "stom" is a common recognition mistake for "stlm"; it is listed exactly because fuzzy matching ties with "stop".
     "mute": {"stlm", "stlmit", "stom", "mute"},
     "sound": {"zvuk", "sound"},
     "unmute": {"unmute"},
-    # "pridaj" (add) and "predaj" (Whisper's usual mistake for it) mean unmute when said with "zvuk".
-    # "zobraz" (show) is what Whisper wrote for "zapni celú obrazovku" in the trial.
+    # "pridaj" (add) and "predaj" (a usual recognition mistake for it) mean unmute when said with "zvuk".
+    # "zobraz" (show) is what the recognizer wrote for "zapni celú obrazovku" in the trial.
     "on": {"zapni", "zapnut", "zobraz", "on", "unmute"},
     # "pridaj zvuk" (add sound): unmute if the sound is off, otherwise raise the volume.
     "add": {"pridaj", "predaj", "prejdaj"},
@@ -102,7 +102,7 @@ def parse(text: str) -> Intent:
     def has(group: str) -> bool:
         return any(group in found for found in groups)
 
-    # Allow one unfamiliar word (a Whisper mistake), but not a sentence with several unrelated words.
+    # Allow one unfamiliar word (a recognition mistake), but not a sentence with several unrelated words.
     unfamiliar = [
         token for token, found in zip(tokens, groups)
         if not found and _number(token) is None and token not in FILLER and token not in GLUE
@@ -214,7 +214,7 @@ class Resolution:
 
 
 def soundalike(text: str) -> str:
-    """Whisper and Canary often write "y" for "i" in names like Markíza ("markyzu"), so compare them the same way."""
+    """Canary often write "y" for "i" in names like Markíza ("markyzu"), so compare them the same way."""
     return text.replace("y", "i")
 
 

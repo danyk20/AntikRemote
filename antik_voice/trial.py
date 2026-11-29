@@ -5,6 +5,7 @@ Run in Terminal on the iMac:
   ~/oww-venv/bin/python -m antik_voice.trial --model .antik-remote/wakeword/model/antik_v2.onnx --threshold 0.8
 """
 
+import os
 import argparse
 import asyncio
 import subprocess
@@ -84,8 +85,6 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", type=Path, required=True)
     parser.add_argument("--threshold", type=float, default=0.35)
-    parser.add_argument("--whisper", default=str(Path.home() / "Documents/Projects/whisper.cpp/build-cpu/bin/whisper-cli"))
-    parser.add_argument("--whisper-model", type=Path, default=Path(".antik-remote/models/ggml-small.bin"))
     parser.add_argument("--device", default=None)
     parser.add_argument("--no-mute", action="store_true", help="do not mute the TV while listening")
     parser.add_argument("--api", default="http://127.0.0.1:8787")
@@ -94,7 +93,7 @@ def main():
     parser.add_argument("--no-chime", action="store_true", help="do not play a sound when Antik is heard")
     parser.add_argument("--no-llm", action="store_true", help="do not use the Gemma command model")
     parser.add_argument("--canary-cli", default=str(Path.home() / "Documents/Projects/transcribe.cpp/build/bin/transcribe-cli"))
-    parser.add_argument("--canary-model", type=Path, default=Path(".antik-remote/models/canary-1b-v2-F16.gguf"))
+    parser.add_argument("--canary-model", type=Path, default=Path(os.environ.get("ANTIK_SPEECH_MODEL", ".antik-remote/models/canary-1b-v2-sk-F32.gguf")))
     args = parser.parse_args()
 
     stt = CanaryCli(binary=args.canary_cli, model=args.canary_model)

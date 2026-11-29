@@ -230,13 +230,8 @@ class Player:
         raw = await page.evaluate(SCHEDULE_JS)
         return [(time, title) for time, title in raw]
 
-    async def set_audio_track(self, code: str) -> bool:
-        """Choose an audio track in the player's settings: 'sk' for Slovak, 'mul' for the original. Keyboard only, no mouse clicks."""
-        page = self.page
-        if (not page or page.is_closed()) and self.browser == "brave" and brave_debug_ready():
-            page = await self.open()  # after a restart, attach to the tab Brave already has
-        if not page or page.is_closed():
-            return False
+    async def _open_language_menu(self, page) -> bool:
+        """Open the player's Settings > Language pane with the keyboard. The track list exists only while this pane is open."""
         steps = [
             ("""() => { const b = document.querySelector('button[data-plyr="settings"]:not([role=menuitem])') || document.querySelector('.plyr [data-plyr="settings"]'); if (!b) return false; b.focus(); return document.activeElement === b; }""", "Enter"),
             ("""() => { const b = [...document.querySelectorAll('[role=menuitem][data-plyr="settings"]')].find(e => e.textContent.includes('Jazyk')); if (!b) return false; b.focus(); return document.activeElement === b; }""", "Enter"),
@@ -246,6 +241,17 @@ class Player:
                 await page.keyboard.press("Escape")
                 return False
             await page.keyboard.press(key)
+        return True
+
+    async def set_audio_track(self, code: str) -> bool:
+        """Choose an audio track in the player's settings: 'sk' for Slovak, 'mul' for the original. Keyboard only, no mouse clicks."""
+        page = self.page
+        if (not page or page.is_closed()) and self.browser == "brave" and brave_debug_ready():
+            page = await self.open()  # after a restart, attach to the tab Brave already has
+        if not page or page.is_closed():
+            return False
+        if not await self._open_language_menu(page):
+            return False
         target = """code => { const b = [...document.querySelectorAll('#plyr-settings-1564-audioTrack button')].find(e => e.getAttribute('value') === code); if (!b) return false; b.focus(); return document.activeElement === b; }"""
         if not await page.evaluate(target, code):
             await page.keyboard.press("Escape")
@@ -270,19 +276,25 @@ class Player:
             return False
 
     async def audio_tracks(self) -> dict:
-        """The offered audio tracks and which one is selected, read-only."""
+        """The offered audio tracks and which one is selected. Opens the Language pane with the keyboard and closes it again."""
         page = self.page
         if (not page or page.is_closed()) and self.browser == "brave" and brave_debug_ready():
             page = await self.open()  # after a restart, attach to the tab Brave already has
         if not page or page.is_closed():
             return {}
-        return await page.evaluate("""() => {
-            const pane = document.getElementById('plyr-settings-1564-audioTrack');
-            if (!pane) return {};
-            const out = {};
-            for (const b of pane.querySelectorAll('button[value]')) out[b.getAttribute('value')] = b.getAttribute('aria-checked') === 'true';
-            return out;
-        }""")
+        if not await self._open_language_menu(page):
+            return {}
+        try:
+            return await page.evaluate("""() => {
+                const pane = document.getElementById('plyr-settings-1564-audioTrack');
+                if (!pane) return {};
+                const out = {};
+                for (const b of pane.querySelectorAll('button[value]')) out[b.getAttribute('value')] = b.getAttribute('aria-checked') === 'true';
+                return out;
+            }""")
+        finally:
+            await page.keyboard.press("Escape")
+            await page.keyboard.press("Escape")
 
     async def observe(self, channels: dict[str, Channel]) -> Status:
         page = self.page

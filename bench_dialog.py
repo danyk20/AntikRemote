@@ -1,6 +1,6 @@
-"""End-to-end check: recorded speech -> Whisper transcript -> parser -> LLM fallback -> dialog decision.
+"""End-to-end check: recorded speech -> Canary transcript -> parser -> LLM fallback -> dialog decision.
 
-Reads the transcripts that bench_stt.py wrote (lines "ref='...' hyp='...'"), so Whisper is not re-run.
+Reads the transcripts that bench_stt.py wrote (lines "ref='...' hyp='...'"), so Canary is not re-run.
 Run on the iMac with the llama-cpp venv:
   ~/llm-venv/bin/python bench_dialog.py --logs /tmp/mine-sk.log /tmp/mine-en.log --model .antik-remote/models/gemma-4-E4B-it-UD-Q2_K_XL.gguf
 """

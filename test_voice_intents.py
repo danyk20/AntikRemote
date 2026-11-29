@@ -53,7 +53,7 @@ class ParseTests(unittest.TestCase):
         self.assertIntent("Tak sa uvidíme zajtra o desať minút", "unknown")
         self.assertIntent("Vypni svetlo v kuchyni", "unknown")
 
-    def test_whisper_misrecognitions_from_benchmark_still_map(self):
+    def test_recognition_misrecognitions_from_benchmark_still_map(self):
         # Real transcripts from the small and medium runs on the iMac.
         self.assertIntent("Prekní na jednotku.", "play", {"channel": "jednotku"})
         self.assertIntent("Zvyš hlasitost.", "change_volume", {"delta": 10})

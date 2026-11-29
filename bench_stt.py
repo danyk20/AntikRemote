@@ -1,9 +1,9 @@
-"""Benchmark whisper-cli on recorded commands.
+"""Benchmark transcribe-cli (Canary 1B v2) on recorded commands.
 
 Manifest format (JSON list): [{"wav": "clips/01.wav", "text": "prepni na jednotku"}, ...]
 Paths are relative to the manifest file. Prints per-clip latency and text, then a summary.
 
-Usage: uv run --locked bench_stt.py manifest.json --binary whisper-cli --model .antik-remote/models/ggml-small.bin --language sk
+Usage: uv run --locked bench_stt.py manifest.json --binary transcribe-cli --model .antik-remote/models/canary-1b-v2-F16.gguf --language sk
 """
 
 import argparse
@@ -13,7 +13,7 @@ import time
 import unicodedata
 from pathlib import Path
 
-from antik_voice.stt import WhisperCli
+from antik_voice.stt import CanaryCli
 
 
 def normalize(text: str) -> list[str]:
@@ -37,12 +37,12 @@ def word_errors(reference: list[str], hypothesis: list[str]) -> int:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("manifest", type=Path)
-    parser.add_argument("--binary", default="whisper-cli")
+    parser.add_argument("--binary", default="transcribe-cli")
     parser.add_argument("--model", type=Path, required=True)
     parser.add_argument("--language", default="sk")
     args = parser.parse_args()
 
-    engine = WhisperCli(binary=args.binary, model=args.model)
+    engine = CanaryCli(binary=args.binary, model=args.model)
     clips = json.loads(args.manifest.read_text())
     base = args.manifest.parent
     latencies, errors, reference_words, exact = [], 0, 0, 0

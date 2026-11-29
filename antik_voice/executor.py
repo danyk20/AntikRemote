@@ -23,6 +23,11 @@ async def run(intent: Intent, send: Send, channels: dict) -> str:
         if resolution.status == "many":
             return "Viac kanálov sedí, skús presnejší názov."
         await send("PUT", "/v1/playback/channel", {"channel_id": resolution.channels[0].id})
+        try:
+            # Every new channel starts in Slovak. A channel without a Slovak track keeps its own audio.
+            await send("PUT", "/v1/audio-track", {"code": "sk"})
+        except Exception:
+            pass
         return f"Prepínam na {resolution.channels[0].name}."
     if name == "set_volume":
         await send("PATCH", "/v1/audio", {"volume": args["volume"]})
