@@ -96,8 +96,8 @@ def main():
     manifest = json.loads((args.takes / "manifest.json").read_text(encoding="utf-8"))
     takes = [args.takes / e["file"] for e in manifest if e.get("kind") == "pos"]
     rng.shuffle(takes)
-    if len(takes) < HOLDOUT + 60:
-        raise SystemExit(f"need at least {HOLDOUT + 60} takes, found {len(takes)}")
+    if len(takes) < HOLDOUT + 30:
+        raise SystemExit(f"need at least {HOLDOUT + 30} takes, found {len(takes)}")
     test_takes, train_takes = takes[:HOLDOUT], takes[HOLDOUT:]
     print(f"takes: {len(train_takes)} for training, {len(test_takes)} held out", flush=True)
 

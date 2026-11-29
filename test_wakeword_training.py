@@ -78,5 +78,59 @@ class FolderTests(unittest.TestCase):
         self.assertEqual(sorted(e["file"] for e in entries), ["0001.wav", "0002.wav"])
 
 
+class PresetTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.folder = Path(self.tmp.name) / "takes"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_presets_grow_with_takes_and_training(self):
+        fast, normal, precise = wt.PRESETS["fast"], wt.PRESETS["normal"], wt.PRESETS["precise"]
+        self.assertLess(fast.takes, normal.takes)
+        self.assertLess(normal.takes, precise.takes)
+        self.assertLess(fast.steps, normal.steps)
+        self.assertLess(normal.steps, precise.steps)
+        self.assertEqual(normal.takes, wt.MIN_TAKES)
+
+    def test_every_third_take_is_noisy_and_recorded_in_manifest(self):
+        said = []
+        wt.record_takes(3, folder=self.folder, record=lambda s: tone(1.0, 8000),
+                        ask=lambda p: "", say=said.append)
+        envs = [e["env"] for e in wt.load_manifest(self.folder)]
+        self.assertEqual(envs, ["quiet", "quiet", "noisy"])
+        self.assertTrue(any("WITH NOISE" in line for line in said))
+
+    def test_minimum_depends_on_preset(self):
+        wt.record_takes(40, folder=self.folder, record=lambda s: tone(1.0, 8000),
+                        ask=lambda p: "", say=lambda m: None)
+        self.assertTrue(wt.status(self.folder, wt.PRESETS["fast"].takes)["ready"])
+        self.assertFalse(wt.status(self.folder, wt.PRESETS["normal"].takes)["ready"])
+
+    def test_guided_records_missing_takes_trains_and_installs(self):
+        calls = []
+
+        def fake_train(folder, steps, variants, minimum):
+            calls.append((steps, variants, minimum))
+            wt.MODEL_OUT.parent.mkdir(parents=True, exist_ok=True)
+            return 0
+
+        old_train, old_dir, old_out = wt.train, wt.INSTALLED_DIR, wt.MODEL_OUT
+        wt.train = fake_train
+        wt.INSTALLED_DIR = Path(self.tmp.name) / "installed"
+        try:
+            wt.MODEL_OUT = Path(self.tmp.name) / "antik_v2.onnx"
+            wt.MODEL_OUT.write_bytes(b"model")
+            code = wt.guided("fast", folder=self.folder, record=lambda s: tone(1.0, 8000),
+                             ask=lambda p: "", say=lambda m: None)
+        finally:
+            wt.train, wt.INSTALLED_DIR, wt.MODEL_OUT = old_train, old_dir, old_out
+        self.assertEqual(code, 0)
+        self.assertEqual(calls, [(wt.PRESETS["fast"].steps, wt.PRESETS["fast"].variants, wt.PRESETS["fast"].takes)])
+        self.assertEqual(len(wt.load_manifest(self.folder)), wt.PRESETS["fast"].takes)
+        self.assertTrue((Path(self.tmp.name) / "installed" / "antik_v2.onnx").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

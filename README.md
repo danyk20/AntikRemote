@@ -162,7 +162,21 @@ Voice commands use the same API as everything else, so the Brave setup below app
 
 ### Train your own wake word
 
-The wake word "Antik" works best when it is recorded in your own voice and room. Plan about 10 minutes for the 70 takes.
+The wake word "Antik" works best when it is recorded in your own voice and room. `scripts/install.sh` offers this step when no model is installed yet, and you can also run it any time:
+
+```sh
+uv run --locked python -m antik_voice.wakeword_training guided --preset normal
+```
+
+Choose a preset. More takes and longer training give better detection:
+
+| Preset | Takes | Training steps | Training time on an Intel iMac |
+| --- | --- | --- | --- |
+| `fast` | 40 | 3000 | about 5 minutes |
+| `normal` (recommended) | 70 | 6000 | about 10 minutes |
+| `precise` | 150 | 12000 | about 20 minutes |
+
+Every third take is said with background noise on purpose (a TV or music at normal volume, or a fan), so the model also hears "Antik" in a room with noise. Keep the same microphone position. The guided command records what is missing, trains, and copies the model to `.antik-remote/models/wakeword/`.
 
 1. Open Terminal in the project folder and start recording:
 
@@ -189,11 +203,12 @@ uv run --locked --extra train python -m antik_voice.wakeword_training train
 
 On first use the command downloads the public training data (about 3.2 GB) from Hugging Face. It is resumable: run the same command again if the download stops. Then it trains, writes the new model to `.antik-remote/wakeword/candidates/antik_v2.onnx` (the service does not use it until you copy it), and reports how many of your held-out takes it detects. Training takes a few minutes on an Apple Silicon Mac. The `--extra train` option installs PyTorch, which is large, so the first run takes longer.
 
-Intel Macs: the training extra does not install on Intel Macs yet, because its PyTorch version has no Intel build. Train on an Apple Silicon Mac, then copy the resulting `antik_v2.onnx` to the iMac. Copy it to `.antik-remote/models/wakeword/antik_v2.onnx`. The voice service only needs the model to run, and it runs on Intel.
+Intel Macs train too. They use a separate environment in `.antik-remote/train-venv`, built from `scripts/requirements-train-intel.txt` with PyTorch 2.2 (the last release with Intel macOS wheels). The first training run builds it, which takes a few minutes.
 
 ### Privacy
 
 - The microphone is always listening, but audio is only recorded after the wake word.
+- While the player is open, the Mac is kept from idle sleep (`caffeinate -i`). The display may still go dark, and SSH and background apps keep running.
 - Each command clip is deleted right after it is transcribed, unless you start the service with `--keep-clips`.
 - Kept clips and old trial recordings are deleted automatically after 24 hours. The service checks at start and then every hour.
 - Logs are written to `.antik-remote/voice.log`. They contain the transcribed text of commands, not audio.

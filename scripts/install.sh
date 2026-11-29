@@ -31,7 +31,7 @@ log "checking voice models (the Slovak speech model is about 3.9 GB on first ins
 uv run --locked python -m antik_voice.models || log "some models failed; see above, then run this again"
 
 missing=()
-[ -f "$MODELS/wakeword/antik_v2.onnx" ] || missing+=("wakeword/antik_v2.onnx (not published; copy it from a working install)")
+[ -f "$MODELS/wakeword/antik_v2.onnx" ] || missing+=("wakeword/antik_v2.onnx (train it in step 4 below)")
 if ! ls "$MODELS"/canary-1b-v2-sk-F32.gguf "$MODELS"/canary-1b-v2-F16.gguf >/dev/null 2>&1; then
   missing+=("a speech model (canary-1b-v2-sk-F32.gguf)")
 fi
@@ -48,6 +48,30 @@ scripts/setup_voice.sh
 # 3. Login items (start at every login, including after a restart).
 log "installing login items"
 scripts/install_autostart.sh
+
+# 4. Wake word "Antik": record your voice (quiet and with noise), then train the model here.
+if [ -f "$MODELS/wakeword/antik_v2.onnx" ]; then
+  log "wake-word model is already installed"
+elif [ -t 0 ]; then
+  echo
+  log "The wake word needs a model trained from your own voice. It records about 40-150 takes of you saying \"Antik\""
+  log "(some with background noise) and then trains on this Mac. Plan for 15-45 minutes, plus a 3.2 GB public download."
+  echo "  1) fast     40 takes, short training      (about 5 min of training on an Intel iMac)"
+  echo "  2) normal   70 takes, standard training   (about 10 min)  [recommended]"
+  echo "  3) precise  150 takes, long training      (about 20 min; best detection)"
+  read -r -p "Choose 1, 2 or 3 [2]: " choice || choice=""
+  case "${choice:-2}" in
+    1) preset=fast ;;
+    3) preset=precise ;;
+    *) preset=normal ;;
+  esac
+  log "training the '$preset' option now. Keep the microphone nearby and follow the prompts."
+  uv run --locked python -m antik_voice.wakeword_training guided --preset "$preset" \
+    || log "training did not finish; run scripts/install.sh again to continue (the takes are kept)"
+else
+  log "No wake-word model yet. Train it in Terminal from the project folder:"
+  log "  uv run --locked python -m antik_voice.wakeword_training guided --preset normal"
+fi
 
 log "done. Check status with: launchctl list | grep com.antik.remote"
 log "Brave must be running with port 9222 for playback. If Brave was already open before this install, quit it once."

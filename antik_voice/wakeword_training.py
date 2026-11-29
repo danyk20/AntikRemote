@@ -1,16 +1,25 @@
 """Train your own "Antik" wake word: record takes, check them, then train.
 
+  uv run --locked python -m antik_voice.wakeword_training guided --preset normal   # record, train and install in one go
   uv run --locked python -m antik_voice.wakeword_training record    # guided recording, at least 70 takes
   uv run --locked python -m antik_voice.wakeword_training status    # what is recorded and what is wrong
-  uv run --locked --extra train python -m antik_voice.wakeword_training train   # downloads the public data on first use, then trains
+  uv run --locked python -m antik_voice.wakeword_training train     # downloads the public data on first use, then trains
 
 Takes are saved in .antik-remote/wakeword/takes. Run `record` again at any time to add takes or
 to redo one (`--redo N`). Training always uses every valid take in that folder.
+
+Presets (more takes and longer training give better detection):
+  fast     40 takes, 3000 training steps   about 5 minutes of training on an Intel iMac
+  normal   70 takes, 6000 training steps   about 10 minutes on an Intel iMac
+  precise  150 takes, 12000 training steps about 20 minutes on an Intel iMac
 """
 
 import argparse
 import os
 import json
+import platform
+import shutil
+import subprocess
 import sys
 import time
 import wave
@@ -25,11 +34,29 @@ TAKE_SECONDS = 2.5
 WORD = "Antik"
 TAKES_DIR = Path(".antik-remote/wakeword/takes")
 MANIFEST = "manifest.json"
-MODEL_OUT = Path(".antik-remote/wakeword/candidates/antik_v2.onnx")  # a candidate: copy it into models/wakeword once checked
+MODEL_OUT = Path(".antik-remote/wakeword/candidates/antik_v2.onnx")  # a candidate: copied into models/wakeword when training succeeds
+INSTALLED_DIR = Path(".antik-remote/models/wakeword")
 ROOT = Path(__file__).resolve().parent.parent
 TRAINER = ROOT / "scripts" / "train_wakeword.py"
 FETCHER = ROOT / "scripts" / "fetch_wakeword_data.py"
+INTEL_REQUIREMENTS = ROOT / "scripts" / "requirements-train-intel.txt"
+INTEL_ENV = Path(".antik-remote/train-venv")  # Intel Macs train in this environment (PyTorch 2.2 has Intel wheels)
 FEATURES = Path(".antik-remote/wakeword/features")
+NOISY_EVERY = 3  # every third take is said with background noise (TV, music, fan)
+
+
+@dataclass(frozen=True)
+class Preset:
+    takes: int
+    steps: int
+    variants: int
+
+
+PRESETS = {
+    "fast": Preset(takes=40, steps=3000, variants=30),
+    "normal": Preset(takes=MIN_TAKES, steps=6000, variants=30),
+    "precise": Preset(takes=150, steps=12000, variants=40),
+}
 
 # Quality limits for one take.
 MIN_PEAK = 1500        # below this the take is probably silent or far away
@@ -87,7 +114,11 @@ def next_number(entries: list[dict]) -> int:
     return max((int(e["file"][:4]) for e in entries), default=0) + 1
 
 
-def status(folder: Path = TAKES_DIR) -> dict:
+def is_noisy(number: int) -> bool:
+    return number % NOISY_EVERY == 0
+
+
+def status(folder: Path = TAKES_DIR, minimum: int = MIN_TAKES) -> dict:
     """Read every take, check it, and report. Works without any model installed."""
     entries = load_manifest(folder)
     takes = []
@@ -104,14 +135,18 @@ def status(folder: Path = TAKES_DIR) -> dict:
         "takes": len(takes),
         "valid": len(valid),
         "problem_takes": [t for t in takes if t.problems],
-        "ready": len(valid) >= MIN_TAKES,
-        "still_needed": max(0, MIN_TAKES - len(valid)),
+        "minimum": minimum,
+        "ready": len(valid) >= minimum,
+        "still_needed": max(0, minimum - len(valid)),
     }
 
 
 def record_takes(count: int, folder: Path = TAKES_DIR, redo: int | None = None,
-                 record=None, ask=input, say=print) -> list[str]:
-    """Guided recording. `record(seconds) -> int16 array`. Returns the saved file names."""
+                 record=None, ask=input, say=print, minimum: int = MIN_TAKES) -> list[str]:
+    """Guided recording. `record(seconds) -> int16 array`. Returns the saved file names.
+
+    Every third take is said with background noise, so the model also learns the word in a room with a TV or music.
+    """
     if record is None:
         import sounddevice as sd
 
@@ -122,36 +157,37 @@ def record_takes(count: int, folder: Path = TAKES_DIR, redo: int | None = None,
 
     entries = load_manifest(folder)
     saved = []
-    if redo is not None:
-        targets = [redo]
-    else:
-        targets = [None] * count
+    targets = [redo] if redo is not None else [None] * count
     for index, target in enumerate(targets, 1):
-        if target is None:
-            number = next_number(entries)
-        else:
-            number = target
+        number = next_number(entries) if target is None else target
         name = f"{number:04d}.wav"
-        say(f"[{index}/{len(targets)}] Take {number}. Press Enter, then say \"{WORD}\" once, clearly.")
+        noisy = is_noisy(number)
+        if noisy:
+            say(f"[{index}/{len(targets)}] Take {number}, WITH NOISE. Turn on background noise now "
+                f"(TV or music at normal volume, or a fan). Press Enter, then say \"{WORD}\" once, clearly.")
+        else:
+            say(f"[{index}/{len(targets)}] Take {number}, quiet room. Press Enter, then say \"{WORD}\" once, clearly.")
         ask("")
         samples = record(TAKE_SECONDS)
         seconds, peak, problems = check_samples(samples)
         write_wav(folder / name, samples)
-        entries = [e for e in entries if e["file"] != name] + [{"file": name, "word": WORD, "kind": "pos"}]
+        entry = {"file": name, "word": WORD, "kind": "pos", "env": "noisy" if noisy else "quiet"}
+        entries = [e for e in entries if e["file"] != name] + [entry]
         save_manifest(folder, entries)
         if problems:
             say(f"  saved {name}, but please redo it: {'; '.join(problems)} (peak {peak})")
         else:
             say(f"  saved {name} ({seconds:.1f} s, peak {peak})")
         saved.append(name)
-    total = status(folder)
-    say(f"\n{total['valid']} valid takes; {total['still_needed']} more needed before training (minimum {MIN_TAKES}).")
+    total = status(folder, minimum)
+    say(f"\n{total['valid']} valid takes; {total['still_needed']} more needed before training (minimum {minimum}).")
     return saved
 
 
 def print_status(report: dict, say=print) -> None:
+    minimum = report["minimum"]
     say(f"Takes folder: {report['folder']}")
-    say(f"Recorded: {report['takes']}   valid: {report['valid']}   minimum for training: {MIN_TAKES}")
+    say(f"Recorded: {report['takes']}   valid: {report['valid']}   minimum for training: {minimum}")
     for take in report["problem_takes"]:
         say(f"  {take.file}: {'; '.join(take.problems)}")
     if report["ready"]:
@@ -168,13 +204,34 @@ def prepare(yes: bool) -> int:
     if not yes:
         print("Run again with --yes to start the download.")
         return 1
-    import subprocess
-
     return subprocess.run(["uv", "run", "--locked", "python", str(FETCHER)], cwd=ROOT, check=False).returncode
 
 
-def train(folder: Path = TAKES_DIR, steps: int = 6000) -> int:
-    report = status(folder)
+def intel_train_python() -> str:
+    """Build (once) the training environment for Intel Macs, which have no PyTorch 2.15 build."""
+    venv = Path(os.getcwd()) / INTEL_ENV
+    python = venv / "bin" / "python"
+    marker = venv / ".antik-ready"
+    if not marker.exists():
+        print("Setting up the Intel training environment (once, about 5 minutes)...", flush=True)
+        subprocess.run(["uv", "venv", "--python", "3.12", str(venv)], check=True)
+        subprocess.run(["uv", "pip", "install", "--python", str(python), "-r", str(INTEL_REQUIREMENTS)], check=True)
+        marker.write_text("ready\n", encoding="utf-8")
+    return str(python)
+
+
+def train_command() -> list[str]:
+    # ANTIK_TRAIN_PYTHON selects any training environment built separately.
+    override = os.environ.get("ANTIK_TRAIN_PYTHON")
+    if override:
+        return [override]
+    if platform.machine() == "x86_64":
+        return [intel_train_python()]
+    return ["uv", "run", "--locked", "--extra", "train", "python"]
+
+
+def train(folder: Path = TAKES_DIR, steps: int = 6000, variants: int = 30, minimum: int = MIN_TAKES) -> int:
+    report = status(folder, minimum)
     if not report["ready"]:
         print_status(report)
         return 2
@@ -183,17 +240,44 @@ def train(folder: Path = TAKES_DIR, steps: int = 6000) -> int:
         if prepare(yes=True) != 0:
             print("The download did not finish. Run the same command again to resume it.")
             return 2
-    import subprocess
-
-    # ANTIK_TRAIN_PYTHON selects a training environment built separately, for example on Intel Macs.
-    python = os.environ.get("ANTIK_TRAIN_PYTHON")
-    runner = [python] if python else ["uv", "run", "--locked", "--extra", "train", "python"]
-    command = [*runner, str(TRAINER),
-               "--takes", str(folder), "--features", str(FEATURES), "--out", str(MODEL_OUT), "--steps", str(steps)]
+    command = [*train_command(), str(TRAINER),
+               "--takes", str(folder), "--features", str(FEATURES), "--out", str(MODEL_OUT),
+               "--steps", str(steps), "--variants", str(variants)]
     started = time.time()
     result = subprocess.run(command, cwd=ROOT, check=False)
     print(f"training finished in {(time.time() - started) / 60:.1f} min with exit code {result.returncode}")
     return result.returncode
+
+
+def install_model() -> Path:
+    """Copy the trained candidate (and its weights file) into the models folder the service reads."""
+    INSTALLED_DIR.mkdir(parents=True, exist_ok=True)
+    target = INSTALLED_DIR / MODEL_OUT.name
+    shutil.copyfile(MODEL_OUT, target)
+    data = MODEL_OUT.with_name(MODEL_OUT.name + ".data")
+    if data.exists():
+        shutil.copyfile(data, INSTALLED_DIR / data.name)
+    return target
+
+
+def guided(preset_name: str, folder: Path = TAKES_DIR, record=None, ask=input, say=print) -> int:
+    """Record until the preset has enough valid takes, train, then install the model for the service."""
+    preset = PRESETS[preset_name]
+    say(f"Training the '{preset_name}' option: {preset.takes} takes, {preset.steps} training steps.")
+    say("Say \"Antik\" when asked. Some takes are with background noise (TV or music) on purpose.")
+    while True:
+        report = status(folder, preset.takes)
+        if report["ready"]:
+            break
+        say(f"{report['still_needed']} more valid takes needed.")
+        record_takes(report["still_needed"], folder, record=record, ask=ask, say=say, minimum=preset.takes)
+    code = train(folder, steps=preset.steps, variants=preset.variants, minimum=preset.takes)
+    if code != 0:
+        say("Training did not finish. Run the same command again to continue; the takes are kept.")
+        return code
+    target = install_model()
+    say(f"Installed the wake-word model: {target}")
+    return 0
 
 
 def main(argv=None) -> int:
@@ -206,7 +290,11 @@ def main(argv=None) -> int:
     pre = sub.add_parser("prepare", help="download the public training data (about 3.2 GB)")
     pre.add_argument("--yes", action="store_true", help="confirm the download")
     tr = sub.add_parser("train", help="train the wake-word model from the valid takes (downloads data on first use)")
-    tr.add_argument("--steps", type=int, default=6000)
+    tr.add_argument("--preset", choices=sorted(PRESETS), default="normal", help="sets takes, steps and variants")
+    tr.add_argument("--steps", type=int, default=None, help="override the preset's training steps")
+    tr.add_argument("--variants", type=int, default=None, help="override the preset's variations per take")
+    gd = sub.add_parser("guided", help="record, train and install the model (fast, normal or precise)")
+    gd.add_argument("--preset", choices=sorted(PRESETS), default="normal")
     args = parser.parse_args(argv)
 
     if args.command == "record":
@@ -221,7 +309,14 @@ def main(argv=None) -> int:
         return 0
     if args.command == "prepare":
         return prepare(args.yes)
-    return train(steps=args.steps)
+    if args.command == "guided":
+        try:
+            return guided(args.preset)
+        except KeyboardInterrupt:
+            print("\nstopped; the takes recorded so far are kept. Run the same command again to continue.")
+            return 130
+    preset = PRESETS[args.preset]
+    return train(steps=args.steps or preset.steps, variants=args.variants or preset.variants, minimum=preset.takes)
 
 
 if __name__ == "__main__":

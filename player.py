@@ -14,6 +14,7 @@ from selenium.common.exceptions import WebDriverException
 
 from browser_choice import BRAVE_DEBUG_PORT, BRAVE_START_COMMAND, BrowserSetupError, brave_debug_ready, launch_options
 from catalog import Channel
+from keep_awake import KeepAwake
 from native_browser import NativeTab, PLAY_BUTTON, start_driver
 from safari_browser import SafariTab
 
@@ -126,12 +127,14 @@ class Player:
         self.profile = profile
         self.browser = browser
         self.headless = headless
+        self.keep_awake = KeepAwake()
         self.runtime = None
         self.context: BrowserContext | None = None
         self.page: Page | NativeTab | SafariTab | None = None
         self.attached = False  # True when connected to the user's running Brave
 
     async def open(self):
+        self.keep_awake.start()
         if self.page and not self.page.is_closed():
             return self.page
         if self.browser == "safari":
@@ -195,6 +198,7 @@ class Player:
         return pages[0] if pages else None
 
     async def close(self):
+        self.keep_awake.stop()
         try:
             if self.attached:
                 # Attached to the user's Brave: leave the browser and its tabs running, and leave the channel showing.
@@ -212,6 +216,7 @@ class Player:
                 self.runtime = None
 
     async def stop(self):
+        self.keep_awake.stop()
         page = self.page
         if isinstance(page, (NativeTab, SafariTab)):
             await page.stop()
