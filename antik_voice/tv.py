@@ -37,3 +37,50 @@ class TvAudio:
             pass
         finally:
             self._restore_to = None
+
+
+class SystemMute:
+    """Mute the whole Mac output while a command is recorded, then restore it. Works for any app, including Brave."""
+
+    def __init__(self, run=None):
+        self._run = run or _osascript
+        self._restore_to: bool | None = None
+
+    def _muted(self) -> bool:
+        return self._run("output muted of (get volume settings)").strip() == "true"
+
+    def mute_for_command(self) -> None:
+        try:
+            was_muted = self._muted()
+            if not was_muted:
+                self._run("set volume output muted true")
+                self._restore_to = False
+        except (OSError, RuntimeError):
+            self._restore_to = None
+
+    def mute_hold(self) -> None:
+        """Mute and keep it muted until restore(), e.g. while waiting for a yes or no answer."""
+        try:
+            self._run("set volume output muted true")
+            self._restore_to = False
+        except (OSError, RuntimeError):
+            self._restore_to = None
+
+    def restore(self) -> None:
+        if self._restore_to is None:
+            return
+        try:
+            self._run(f"set volume output muted {'true' if self._restore_to else 'false'}")
+        except (OSError, RuntimeError):
+            pass
+        finally:
+            self._restore_to = None
+
+
+def _osascript(script: str) -> str:
+    import subprocess
+
+    result = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=5, check=False)
+    if result.returncode != 0:
+        raise RuntimeError(result.stderr.strip())
+    return result.stdout

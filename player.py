@@ -1,3 +1,4 @@
+import logging
 import asyncio
 import time
 from collections.abc import Callable
@@ -17,6 +18,23 @@ from native_browser import NativeTab, PLAY_BUTTON, start_driver
 from safari_browser import SafariTab
 
 BROWSER_ERRORS = (BrowserError, WebDriverException)
+LOG = logging.getLogger(__name__)
+SCHEDULE_JS = """() => {
+    const header = [...document.querySelectorAll("div")].find(e =>
+        e.className.toString().includes("font-semibold") && e.textContent.trim() === "Program");
+    if (!header) return [];
+    let box = header.parentElement;
+    for (let i = 0; i < 3 && box.parentElement; i++) box = box.parentElement;
+    const lines = box.innerText.split("\\n").map(l => l.trim()).filter(Boolean);
+    const out = [];
+    for (let i = 0; i < lines.length; i++) {
+        const m = lines[i].match(/^(\\d{1,2})\\s*:\\s*(\\d{2})$/);
+        if (!m) continue;
+        const title = lines[i + 1] && lines[i + 1] !== "Prehrať" ? lines[i + 1] : "";
+        if (title) out.push([m[1].padStart(2, "0") + ":" + m[2], title]);
+    }
+    return out;
+}"""
 FULLSCREEN_BUTTON = '.plyr [data-plyr="fullscreen"], .player [aria-label="Celá obrazovka"]'
 ARM_FULLSCREEN = Path(__file__).with_name("player_fullscreen.js").read_text(encoding="utf-8")
 
@@ -127,6 +145,9 @@ class Player:
             return self.page
         if self.runtime is None:
             self.runtime = await async_playwright().start()
+        if self.attached and self.page is not None and not self.page.is_closed():
+            # Reuse the player tab we already have, so a channel change happens in the same window.
+            return self.page
         if self.browser == "brave" and self.context is None:
             if not brave_debug_ready():
                 raise BrowserSetupError(
@@ -134,7 +155,7 @@ class Player:
             attached = await self.runtime.chromium.connect_over_cdp(f"http://127.0.0.1:{BRAVE_DEBUG_PORT}")
             self.attached = True
             self.context = attached.contexts[0] if attached.contexts else await attached.new_context()
-            self.page = next((p for p in self.context.pages if p.url == "about:blank"), None)
+            self.page = self._existing_tab(self.context.pages)
             if self.page is None:
                 self.page = await self.context.new_page()
             await self.page.add_init_script(path=Path(__file__).with_name("player_audio.js"))
@@ -160,12 +181,24 @@ class Player:
         await self.page.add_init_script(path=Path(__file__).with_name("player_audio.js"))
         return self.page
 
+    def _existing_tab(self, pages):
+        """Pick a tab to reuse: a tab already on a channel, else a blank tab, else any open tab. None if Brave has none."""
+        from catalog import load_channels
+
+        channel_urls = {c.url for c in load_channels().values()}
+        for page in pages:
+            if page.url in channel_urls:
+                return page
+        for page in pages:
+            if page.url == "about:blank":
+                return page
+        return pages[0] if pages else None
+
     async def close(self):
         try:
             if self.attached:
-                # Attached to the user's Brave: leave the browser and its tabs running.
-                if self.page and not self.page.is_closed():
-                    await self.page.goto("about:blank")
+                # Attached to the user's Brave: leave the browser and its tabs running, and leave the channel showing.
+                pass
             elif isinstance(self.page, (NativeTab, SafariTab)):
                 await self.page.close()
             elif self.context:
@@ -183,14 +216,82 @@ class Player:
         if isinstance(page, (NativeTab, SafariTab)):
             await page.stop()
         elif page and not page.is_closed():
-            if self.attached:
-                await page.goto("about:blank")
-            else:
+            if not self.attached:
                 await page.close()
         self.page = None
 
+    async def schedule(self) -> list[tuple[str, str]]:
+        """Read the channel's Program list ("HH : MM" and title pairs) from the page. Read-only: no clicks."""
+        page = self.page
+        if (not page or page.is_closed()) and self.browser == "brave" and brave_debug_ready():
+            page = await self.open()  # after a restart, attach to the tab Brave already has
+        if not page or page.is_closed():
+            return []
+        raw = await page.evaluate(SCHEDULE_JS)
+        return [(time, title) for time, title in raw]
+
+    async def set_audio_track(self, code: str) -> bool:
+        """Choose an audio track in the player's settings: 'sk' for Slovak, 'mul' for the original. Keyboard only, no mouse clicks."""
+        page = self.page
+        if (not page or page.is_closed()) and self.browser == "brave" and brave_debug_ready():
+            page = await self.open()  # after a restart, attach to the tab Brave already has
+        if not page or page.is_closed():
+            return False
+        steps = [
+            ("""() => { const b = document.querySelector('button[data-plyr="settings"]:not([role=menuitem])') || document.querySelector('.plyr [data-plyr="settings"]'); if (!b) return false; b.focus(); return document.activeElement === b; }""", "Enter"),
+            ("""() => { const b = [...document.querySelectorAll('[role=menuitem][data-plyr="settings"]')].find(e => e.textContent.includes('Jazyk')); if (!b) return false; b.focus(); return document.activeElement === b; }""", "Enter"),
+        ]
+        for script, key in steps:
+            if not await page.evaluate(script):
+                await page.keyboard.press("Escape")
+                return False
+            await page.keyboard.press(key)
+        target = """code => { const b = [...document.querySelectorAll('#plyr-settings-1564-audioTrack button')].find(e => e.getAttribute('value') === code); if (!b) return false; b.focus(); return document.activeElement === b; }"""
+        if not await page.evaluate(target, code):
+            await page.keyboard.press("Escape")
+            return False
+        await page.keyboard.press("Enter")
+        await page.keyboard.press("Escape")
+        return True
+
+    async def set_window_fullscreen(self, enabled: bool) -> bool:
+        """Put Brave's own window into full screen (hides its toolbar) or back to normal. Uses the browser connection, no clicks."""
+        page = self.page
+        if not page or page.is_closed() or not self.attached:
+            return False
+        try:
+            cdp = await self.context.new_cdp_session(page)
+            window = await cdp.send("Browser.getWindowForTarget")
+            state = "fullscreen" if enabled else "normal"
+            await cdp.send("Browser.setWindowBounds", {"windowId": window["windowId"], "bounds": {"windowState": state}})
+            return True
+        except Exception:
+            LOG.warning("could not change Brave window state", exc_info=True)
+            return False
+
+    async def audio_tracks(self) -> dict:
+        """The offered audio tracks and which one is selected, read-only."""
+        page = self.page
+        if (not page or page.is_closed()) and self.browser == "brave" and brave_debug_ready():
+            page = await self.open()  # after a restart, attach to the tab Brave already has
+        if not page or page.is_closed():
+            return {}
+        return await page.evaluate("""() => {
+            const pane = document.getElementById('plyr-settings-1564-audioTrack');
+            if (!pane) return {};
+            const out = {};
+            for (const b of pane.querySelectorAll('button[value]')) out[b.getAttribute('value')] = b.getAttribute('aria-checked') === 'true';
+            return out;
+        }""")
+
     async def observe(self, channels: dict[str, Channel]) -> Status:
         page = self.page
+        if (not page or page.is_closed()) and self.browser == "brave" and brave_debug_ready():
+            # After a restart the player has no tab yet: attach to the tab Brave already has, so status is right at once.
+            try:
+                page = await self.open()
+            except BrowserSetupError:
+                return Status(state="idle")
         if not page or page.is_closed():
             return Status(state="idle")
         try:
@@ -223,11 +324,29 @@ class Player:
             return False
         visible = ", ".join(part.strip() + ":visible" for part in selector.split(","))
         try:
+            await page.bring_to_front()  # a click can only land if the player tab is in front
             if reveal_controls:
-                await page.locator(".plyr video:visible").first.hover(timeout=1000)
-            await page.locator(visible).first.click(timeout=1000)
+                try:
+                    await page.locator(".plyr video:visible").first.hover(timeout=2000)
+                except BrowserTimeout:
+                    pass  # the controls may already be showing; the click below still decides
+            # A header overlay covers the button, so a mouse click lands on the header. Focus the button and press
+            # Enter instead: a real key press counts as user activation, and the overlay does not block it.
+            focused = await page.evaluate(
+                """selector => {
+                    const button = [...document.querySelectorAll(selector)].find(e => e.offsetParent !== null);
+                    if (!button) return false;
+                    button.focus();
+                    return document.activeElement === button;
+                }""",
+                selector,
+            )
+            if not focused:
+                return False
+            await page.keyboard.press("Enter")
             return True
-        except BrowserTimeout:
+        except BrowserTimeout as exc:
+            LOG.warning("player click timed out for %s: %s", selector, exc)
             return False
 
     async def set_fullscreen(self, enabled: bool, channels: dict[str, Channel], *,
@@ -263,6 +382,7 @@ class Player:
                 video?.webkitExitFullscreen?.();
             }""", path)
 
+        await self.set_window_fullscreen(enabled)
         deadline = time.monotonic() + 4
         while time.monotonic() < deadline:
             status = await self.observe(channels)

@@ -17,10 +17,13 @@ class ParseTests(unittest.TestCase):
         self.assertIntent("Prepni na Jednotku", "play", {"channel": "jednotku"})
         self.assertIntent("Zvýš hlasitosť", "change_volume", {"delta": 10})
         self.assertIntent("Zníž hlasitosť", "change_volume", {"delta": -10})
+        self.assertIntent("Uber zvuk", "change_volume", {"delta": -10})
         self.assertIntent("Stlm zvuk", "set_muted", {"muted": True})
         self.assertIntent("Zapni zvuk", "set_muted", {"muted": False})
-        self.assertIntent("Pridaj zvuk", "set_muted", {"muted": False})
-        self.assertIntent("Predaj zvuk!", "set_muted", {"muted": False})
+        self.assertIntent("prejdaj hlasitosť", "change_volume", {"delta": 10})
+        self.assertIntent("Pridaj zvuk", "sound_up")
+        self.assertIntent("Predaj zvuk!", "sound_up")
+        self.assertIntent("Zapni zvuk", "set_muted", {"muted": False})
         self.assertIntent("Zapni celú obrazovku", "set_fullscreen", {"enabled": True})
         self.assertIntent("Zobraz na plnú obrazovku", "set_fullscreen", {"enabled": True})
         self.assertIntent("Obraz na plnú obrazovku", "set_fullscreen", {"enabled": True})
@@ -86,6 +89,9 @@ class ChannelTests(unittest.TestCase):
     def test_unknown_name_is_none(self):
         self.assertEqual(resolve_channel("xyzzy kvak", self.channels).status, "none")
         self.assertEqual(resolve_channel("zvuk", self.channels).status, "none")
+        self.assertEqual(resolve_channel("markyzu", self.channels).status, "one")
+        self.assertEqual(resolve_channel("Jojku", self.channels).channels[0].name, "JOJ")
+        self.assertEqual(resolve_channel("markýzu", self.channels).status, "one")
 
     def test_complete_command_rules_for_fallback(self):
         complete = lambda text: is_complete_command(text, self.channels)

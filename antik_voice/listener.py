@@ -27,7 +27,7 @@ class State(Enum):
 @dataclass
 class ListenerConfig:
     listen_seconds: float = 5.0  # longest command after the wake word
-    end_silence_seconds: float = 0.8  # silence that ends a command early
+    end_silence_seconds: float = 1.5  # silence that ends a command; long enough that a pause after 'na' does not cut the channel name
     debounce_seconds: float = 2.0  # ignore wake words right after an action
     speech_rms_min: float = 40.0  # absolute floor: quieter frames are never speech
     speech_over_noise: float = 3.0  # speech must be this many times louder than the room's background

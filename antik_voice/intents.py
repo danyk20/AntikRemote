@@ -22,7 +22,7 @@ DEFAULT_VOLUME_STEP = 10
 GROUPS: dict[str, set[str]] = {
     "play": {"prepni", "prepnut", "prepnij", "pusti", "switch", "play"},
     "up": {"zvys", "zvysit", "hlasnejsie", "up", "louder", "zosil"},
-    "down": {"zniz", "znizit", "tichsie", "down", "quieter", "lower"},
+    "down": {"zniz", "znizit", "uber", "ubrat", "tichsie", "down", "quieter", "lower"},
     "volume": {"hlasitost", "volume"},
     # "stom" is a common Whisper mistake for "stlm"; it is listed exactly because fuzzy matching ties with "stop".
     "mute": {"stlm", "stlmit", "stom", "mute"},
@@ -30,12 +30,16 @@ GROUPS: dict[str, set[str]] = {
     "unmute": {"unmute"},
     # "pridaj" (add) and "predaj" (Whisper's usual mistake for it) mean unmute when said with "zvuk".
     # "zobraz" (show) is what Whisper wrote for "zapni celú obrazovku" in the trial.
-    "on": {"zapni", "zapnut", "zobraz", "pridaj", "predaj", "on", "unmute"},
+    "on": {"zapni", "zapnut", "zobraz", "on", "unmute"},
+    # "pridaj zvuk" (add sound): unmute if the sound is off, otherwise raise the volume.
+    "add": {"pridaj", "predaj", "prejdaj"},
     "off": {"vypni", "vypnut", "off", "koniec", "ukonci", "ukoncit", "exit"},
     "fullscreen": {"obrazovk", "fullscreen", "full", "screen", "celu", "cela"},
     "timer": {"casovac", "minut", "minuty", "minute", "minutes", "min", "sleep", "spanok"},
     "cancel": {"zrus", "zrusit", "cancel"},
     "status": {"bezi", "status", "playing"},
+    "schedule": {"program", "programu", "programy", "ide", "bude", "vysielanie"},
+    "language": {"jazyk", "jazyka", "jazykov"},
     "stop": {"zastav", "zastavit", "stop"},
     "set": {"nastav", "nastavit", "set"},
 }
@@ -118,6 +122,11 @@ def parse(text: str) -> Intent:
     if has("fullscreen") and (has("on") or has("off") or has("cancel")):
         return Intent("set_fullscreen", {"enabled": not (has("off") or has("cancel"))})
 
+    if has("add") and has("sound"):
+        return Intent("sound_up")
+    if has("add") and has("volume"):
+        return Intent("change_volume", {"delta": DEFAULT_VOLUME_STEP})
+
     # A bare "zvuk" (sound) is not enough: muting needs an action word.
     if has("mute") or has("unmute") or (has("sound") and (has("on") or has("off"))):
         return Intent("set_muted", {"muted": not (has("on") or has("unmute"))})
@@ -125,6 +134,10 @@ def parse(text: str) -> Intent:
     if has("volume") or has("up") or has("down") or has("set"):
         return _volume_intent(tokens, numbers, has)
 
+    if has("language") and not has("play"):
+        return Intent("set_language")
+    if has("schedule") and not has("play"):
+        return Intent("schedule")
     if has("status") and not has("play"):
         return Intent("status")
 
@@ -178,10 +191,31 @@ def is_complete_command(text: str, channels: dict[str, Channel]) -> bool:
     return True
 
 
+def channel_confidence(query: str, channels: dict[str, Channel]) -> float:
+    """How sure a spoken channel name is: 1.0 for an exact match, otherwise the best similarity to any channel name."""
+    term = normalize(query)
+    if not term:
+        return 0.0
+    def soundalike(text: str) -> str:
+        return text.replace("y", "i")
+    best = 0.0
+    for channel in channels.values():
+        name = soundalike(normalize(channel.name))
+        if soundalike(term) == name or soundalike(term) == soundalike(normalize(channel.id)):
+            return 1.0
+        best = max(best, difflib.SequenceMatcher(None, soundalike(term), name).ratio())
+    return best
+
+
 @dataclass(frozen=True)
 class Resolution:
     status: str  # "one", "many" or "none"
     channels: list[Channel]
+
+
+def soundalike(text: str) -> str:
+    """Whisper and Canary often write "y" for "i" in names like Markíza ("markyzu"), so compare them the same way."""
+    return text.replace("y", "i")
 
 
 def resolve_channel(query: str, channels: dict[str, Channel]) -> Resolution:
@@ -190,14 +224,19 @@ def resolve_channel(query: str, channels: dict[str, Channel]) -> Resolution:
     if not term:
         return Resolution("none", [])
 
-    exact = [c for c in channels.values() if term in (normalize(c.name), normalize(c.id))]
+    exact = [c for c in channels.values() if soundalike(term) in (soundalike(normalize(c.name)), soundalike(normalize(c.id)))]
     if len(exact) == 1:
         return Resolution("one", exact)
     if len(exact) > 1:
         return Resolution("many", exact[:3])
 
+    # A spoken word that starts with exactly one channel name is that channel with a Slovak ending: "Jojku" is JOJ.
+    starts_with = [c for c in channels.values() if normalize(c.name) and soundalike(term).startswith(soundalike(normalize(c.name)))]
+    if len(starts_with) == 1:
+        return Resolution("one", starts_with)
+
     scored = sorted(
-        ((difflib.SequenceMatcher(None, term, normalize(c.name)).ratio(), c) for c in channels.values()),
+        ((difflib.SequenceMatcher(None, soundalike(term), soundalike(normalize(c.name))).ratio(), c) for c in channels.values()),
         key=lambda pair: pair[0],
         reverse=True,
     )

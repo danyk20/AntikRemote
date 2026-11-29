@@ -123,6 +123,17 @@ def create_app(directory: Path = DATA, browser: str | None = None) -> FastAPI:
         active = player.browser if player and player.page and not player.page.is_closed() else None
         return {"browser": choice, "resolved": resolved, "active": active, "choices": CHOICES}
 
+    async def ensure_player() -> Player | None:
+        """The player for the chosen browser, created on demand so status and fullscreen work right after a restart."""
+        nonlocal player
+        if player is None:
+            try:
+                name = await resolve(choice)
+            except HTTPException:
+                return None
+            player = Player(directory / f"{name}-profile", browser=name)
+        return player
+
     @asynccontextmanager
     async def lifespan(app):
         nonlocal choice
@@ -191,10 +202,45 @@ def create_app(directory: Path = DATA, browser: str | None = None) -> FastAPI:
     async def channels(q: Annotated[str, Query(max_length=150)] = ""):
         return search(load_channels(), q)
 
+    @app.get("/v1/schedule")
+    async def schedule():
+        """Upcoming programmes for the channel that is playing, as read from the channel page."""
+        async with playback_lock():
+            current = await ensure_player()
+            if current is None:
+                return []
+            try:
+                items = await current.schedule()
+            except BROWSER_ERRORS:
+                raise HTTPException(503, "Browser unavailable")
+            return [{"time": time, "title": title} for time, title in items]
+
+    @app.get("/v1/audio-track")
+    async def get_audio_track():
+        """The channel's audio tracks and which one is selected."""
+        async with playback_lock():
+            current = await ensure_player()
+            if current is None:
+                return {}
+            return await current.audio_tracks()
+
+    @app.put("/v1/audio-track")
+    async def audio_track(request: dict):
+        """Choose the channel's audio track: 'sk' (Slovak) or 'mul' (original)."""
+        code = request.get("code")
+        if code not in {"sk", "mul"}:
+            raise HTTPException(400, "code must be sk or mul")
+        async with playback_lock():
+            current = await ensure_player()
+            if current is None or not await current.set_audio_track(code):
+                raise HTTPException(409, "The channel's audio track could not be changed.")
+            return {"code": code, "tracks": await current.audio_tracks()}
+
     @app.get("/v1/status", response_model=PlaybackStatus)
     async def status():
         async with playback_lock():
-            observed = await player.observe(load_channels()) if player else Status(state="idle")
+            current = await ensure_player()
+            observed = await current.observe(load_channels()) if current else Status(state="idle")
             if await expire_timer():
                 observed = Status(state="idle")
             return PlaybackStatus(**observed.model_dump(), timer=timer.status())
@@ -219,10 +265,11 @@ def create_app(directory: Path = DATA, browser: str | None = None) -> FastAPI:
     })
     async def fullscreen(request: SetFullscreen):
         async with playback_lock():
-            if player is None:
+            current = await ensure_player()
+            if current is None:
                 raise HTTPException(409, "Tune to a channel with a visible video first.")
             try:
-                return await player.set_fullscreen(request.enabled, load_channels())
+                return await current.set_fullscreen(request.enabled, load_channels())
             except FullscreenConflict as exc:
                 raise HTTPException(409, detail=str(exc)) from exc
             except BROWSER_ERRORS as exc:

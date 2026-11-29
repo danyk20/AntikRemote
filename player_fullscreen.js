@@ -11,6 +11,10 @@ path => {
             html[data-antik-remote-fullscreen]:fullscreen {
                 background: black;
             }
+            html[data-antik-remote-fullscreen]:fullscreen header:not(:has(video)),
+            html[data-antik-remote-fullscreen]:fullscreen [class*="bg-nav-dark"]:not(:has(video)) {
+                display: none !important;
+            }
             html[data-antik-remote-fullscreen]:fullscreen .player {
                 will-change: auto !important;
                 transform: none !important;

@@ -23,3 +23,22 @@ class LlamaCppBackend:
             response_format={"type": "json_object"},
         )
         return response["choices"][0]["message"]["content"] or ""
+
+
+class RemoteBackend:
+    """Client for llm_server.py, which runs the model in its own environment. Keeps the voice app free of llama-cpp."""
+
+    def __init__(self, url: str = "http://127.0.0.1:8790", timeout: float = 60.0):
+        self.url = url.rstrip("/") + "/generate"
+        self.timeout = timeout
+
+    def generate(self, prompt: str) -> str:
+        import json
+        import urllib.request
+
+        request = urllib.request.Request(
+            self.url, data=json.dumps({"prompt": prompt}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(request, timeout=self.timeout) as response:
+            return json.loads(response.read())["text"]

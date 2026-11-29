@@ -8,7 +8,7 @@ import numpy as np
 
 import bench_stt
 from antik_voice import audio, models
-from antik_voice.stt import FallbackSpeech, TranscriptionError, WhisperCli
+from antik_voice.stt import CanaryCli, FallbackSpeech, TranscriptionError, WhisperCli
 
 
 def fake_binary(directory: Path, body: str) -> Path:
@@ -85,6 +85,21 @@ class FallbackSpeechTests(unittest.TestCase):
         speech = FallbackSpeech(grammar, free, accept=self.accept)
         self.assertEqual(speech.transcribe(Path("x.wav")), "Pr")
         self.assertFalse(speech.last_used_fallback)
+
+
+class CanaryCliTests(unittest.TestCase):
+    def test_reads_text_lines_from_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            binary = fake_binary(Path(tmp), 'echo "run: ok"\necho "text: Prepni   na jednotku."\necho "realtime: 3x"')
+            stt = CanaryCli(binary=str(binary), model=Path("model.gguf"))
+            self.assertEqual(stt.transcribe(Path("clip.wav")), "Prepni na jednotku.")
+
+    def test_nonzero_exit_raises(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            binary = fake_binary(Path(tmp), "echo broken >&2\nexit 3")
+            stt = CanaryCli(binary=str(binary), model=Path("model.gguf"))
+            with self.assertRaises(TranscriptionError):
+                stt.transcribe(Path("clip.wav"))
 
 
 class ModelTests(unittest.TestCase):
