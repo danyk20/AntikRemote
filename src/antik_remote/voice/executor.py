@@ -13,6 +13,14 @@ from antik_remote.voice.intents import Intent, resolve_channel
 Send = Callable[[str, str, dict | None], Awaitable[dict | None]]
 
 
+async def set_tv_muted(send: Send, muted: bool) -> None:
+    """Mute or unmute the ANTIK player. Best effort: the picture still switches if the API cannot be reached."""
+    try:
+        await send("PATCH", "/v1/audio", {"muted": muted})
+    except Exception:
+        pass
+
+
 async def run(intent: Intent, send: Send, channels: dict, screen=None) -> str:
     """Execute the intent and return a short Slovak result for the log or speech."""
     name, args = intent.name, intent.args
@@ -20,8 +28,10 @@ async def run(intent: Intent, send: Send, channels: dict, screen=None) -> str:
         if screen is None:
             return "Obrazovku sa nepodarilo ovládať."
         if name == "screen_on":
+            await set_tv_muted(send, False)  # "zapni televizor" also brings the sound back
             return "Zapínam obrazovku." if screen.on() else "Obrazovku sa nepodarilo zapnúť."
         if name == "screen_off":
+            await set_tv_muted(send, True)  # "vypni televizor" also mutes the sound
             return "Vypínam obrazovku." if screen.off_now() else "Obrazovku sa nepodarilo vypnúť."
         if name == "cancel_screen_timer":
             screen.cancel()

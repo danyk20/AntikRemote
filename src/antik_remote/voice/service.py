@@ -21,7 +21,7 @@ import sounddevice as sd
 
 from antik_remote.catalog import load_channels
 from antik_remote.client import call, make_client
-from antik_remote.config import API_URL, LLM_URL, TAP_PORT, transcribe_cli
+from antik_remote.config import API_URL, LLM_URL, TAP_PORT, transcribe_cli, transcribe_server
 from antik_remote.paths import DATA_DIR
 from antik_remote.voice import audio as audio_io
 from antik_remote.voice import logs
@@ -35,7 +35,7 @@ from antik_remote.voice.llm_backend import RemoteBackend
 from antik_remote.voice.models import resolve_speech_model, resolve_wakeword_model
 from antik_remote.voice.retention import prune_old_recordings, start_periodic_prune
 from antik_remote.voice.screen import Screen
-from antik_remote.voice.stt import CanaryCli
+from antik_remote.voice.stt import CanaryCli, CanaryServer
 from antik_remote.voice.tv import SystemMute, TvAudio
 from antik_remote.voice.tv_guard import TvGuard
 from antik_remote.voice.tv_reference import ReferenceBuffer, ReferenceReceiver
@@ -188,7 +188,13 @@ def main(argv=None):
     start_periodic_prune()  # recordings older than 24 hours are deleted hourly while the service runs
     logs.start_periodic_rotation()  # logs over 5 MB are rotated hourly, keeping 5 backups
 
-    stt = CanaryCli(binary=args.canary_cli, model=speech)
+    cli = CanaryCli(binary=args.canary_cli, model=speech)
+    if transcribe_server().exists():
+        stt = CanaryServer(binary=transcribe_server(), model=speech, fallback=cli)  # the model stays loaded
+        log.info("speech model kept loaded by %s", transcribe_server())
+    else:
+        stt = cli  # no transcribe-server built yet: every clip loads the model again
+        log.info("transcribe-server not found (run scripts/build_transcribe_server.sh): using transcribe-cli")
     dialog = Dialog(model=None if args.no_llm else RemoteBackend(args.llm_url))
     channels = load_channels()
     screen = Screen()
@@ -343,6 +349,8 @@ def main(argv=None):
         finally:
             if receiver is not None:
                 receiver.stop()
+            if isinstance(stt, CanaryServer):
+                stt.close()
     return 0
 
 

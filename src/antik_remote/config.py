@@ -49,6 +49,14 @@ _LEGACY_TRANSCRIBE_CLI = Path.home() / "Documents/Projects/transcribe.cpp/build/
 _LEGACY_LLM_PYTHON = Path.home() / "llm-venv/bin/python"
 
 
+def transcribe_server() -> Path:
+    """transcribe-server (the speech model kept loaded): ANTIK_TRANSCRIBE_SERVER, else the tools folder."""
+    override = os.environ.get("ANTIK_TRANSCRIBE_SERVER", "").strip()
+    if override:
+        return Path(override).expanduser()
+    return TOOLS_DIR / "transcribe-server"
+
+
 def transcribe_cli() -> Path:
     """transcribe-cli: ANTIK_TRANSCRIBE_CLI, else the tools folder, else the legacy build, else the tools path."""
     override = os.environ.get("ANTIK_TRANSCRIBE_CLI", "").strip()

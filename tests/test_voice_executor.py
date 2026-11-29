@@ -30,6 +30,31 @@ class ExecutorTests(unittest.TestCase):
         self.assertEqual(self.go(Intent("set_muted", {"muted": True}))[1], [("PATCH", "/v1/audio", {"muted": True})])
         self.assertEqual(self.go(Intent("set_muted", {"muted": False}))[1], [("PATCH", "/v1/audio", {"muted": False})])
 
+    def test_vypni_televizor_also_mutes_and_zapni_televizor_unmutes(self):
+        class Screen:
+            def off_now(self):
+                return True
+
+            def on(self):
+                return True
+
+        for name, muted in (("screen_off", True), ("screen_on", False)):
+            send = FakeSend()
+            asyncio.run(run(Intent(name, {}), send, self.channels, Screen()))
+            self.assertIn(("PATCH", "/v1/audio", {"muted": muted}), send.calls)
+
+    def test_screen_still_switches_when_the_api_is_unreachable(self):
+        class Screen:
+            def off_now(self):
+                return True
+
+        class Broken(FakeSend):
+            async def __call__(self, method, path, body):
+                raise OSError("API down")
+
+        result = asyncio.run(run(Intent("screen_off", {}), Broken(), self.channels, Screen()))
+        self.assertEqual(result, "Vypínam obrazovku.")
+
     def test_pridaj_zvuk_raises_volume_when_sound_is_on(self):
         self.assertEqual(self.go(Intent("sound_up", {}))[1][-1], ("PATCH", "/v1/audio", {"delta": 10}))
 
@@ -74,7 +99,8 @@ class ExecutorTests(unittest.TestCase):
         asyncio.run(run(Intent("screen_off_timer", {"minutes": 10.0}), send, self.channels, screen))
         asyncio.run(run(Intent("cancel_screen_timer"), send, self.channels, screen))
         self.assertEqual(screen.calls, ["now", ("in", 10.0), "cancel"])
-        self.assertEqual(send.calls, [])
+        # Only "vypni televizor" now also mutes the player; the timer and cancel commands do not touch the sound.
+        self.assertEqual(send.calls, [("PATCH", "/v1/audio", {"muted": True})])
         self.assertIn("nepodarilo", asyncio.run(run(Intent("screen_off"), send, self.channels, None)))
 
     def test_fullscreen_and_timer_routes(self):

@@ -67,6 +67,12 @@ if [ ! -x "$TRANSCRIBE_DIR/build/bin/transcribe-cli" ]; then
   "$CMAKE" --build "$TRANSCRIBE_DIR/build" --config Release -j"$(sysctl -n hw.ncpu)"
 fi
 
+# Step 3b: transcribe-server, which keeps the speech model loaded between commands.
+log "step 3b: transcribe-server"
+if [ ! -x "$TOOLS_DIR/transcribe-server" ]; then
+  ANTIK_TOOLS_DIR="$TOOLS_DIR" "$ROOT/scripts/build_transcribe_server.sh"
+fi
+
 mkdir -p "$ROOT/.antik-remote"
 date > "$DONE_MARK"
 log "done"
