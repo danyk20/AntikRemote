@@ -101,7 +101,8 @@ if [ "$NO_VOICE" -eq 0 ]; then
   # has microphone access, so the item opens a Terminal window that runs scripts/start.sh (Brave, API, voice).
   # Keep that window open while you use voice control; closing it stops the voice service.
   APPLE_SCRIPT="tell application \"Terminal\" to do script \"cd '$ROOT' && scripts/start.sh\""
-  plist com.antik.remote.start "$(arg /usr/bin/osascript; arg -e; arg "$APPLE_SCRIPT")" start false "  <false/>" 30
+  APPLE_SCRIPT_XML="${APPLE_SCRIPT//&/&amp;}"  # the plist is XML: "&&" must be written as "&amp;&amp;"
+  plist com.antik.remote.start "$(arg /usr/bin/osascript; arg -e; arg "$APPLE_SCRIPT_XML")" start false "  <false/>" 30
   ITEMS+=(com.antik.remote.start)
 else
   plist com.antik.remote.api "$(arg "$UV"; arg run; arg --locked; arg antik_api.py)" api true \
