@@ -86,6 +86,16 @@ Leave the port on localhost. Any program on the computer can control a Brave tha
 
 Voice control listens for the wake word "Antik", transcribes the command in Slovak, and runs it through this API. Everything runs on the Mac: no audio leaves the computer.
 
+### Install on a new iMac (one command)
+
+After cloning the repository, run this once from the project folder. It checks the requirements, sets up the voice tools, and installs the login items, so the API, the voice service and Brave on port 9222 start again after every restart:
+
+```sh
+scripts/install.sh
+```
+
+The voice models are not published yet. Copy `canary-1b-v2-sk-F32.gguf` (or `canary-1b-v2-F16.gguf`) and `wakeword/antik_v2.onnx` from a working install into `.antik-remote/models/` before or after running it. Until they are there, the API and Brave still start at login, and the voice service waits and retries every 5 minutes. Run `scripts/install.sh` again after copying them, or start it by hand with `uv run --locked python -m antik_voice.start`.
+
 ### Set up
 
 Run once from the project folder. The app runs this step by itself on its first start, in the background, and writes its progress to `.antik-remote/setup-voice.log`:
