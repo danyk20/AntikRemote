@@ -191,6 +191,7 @@ def main(argv=None):
     cli = CanaryCli(binary=args.canary_cli, model=speech)
     if transcribe_server().exists():
         stt = CanaryServer(binary=transcribe_server(), model=speech, fallback=cli)  # the model stays loaded
+        stt.start()  # load it now, so the first command does not wait for it
         log.info("speech model kept loaded by %s", transcribe_server())
     else:
         stt = cli  # no transcribe-server built yet: every clip loads the model again

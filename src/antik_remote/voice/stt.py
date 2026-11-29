@@ -85,5 +85,13 @@ class CanaryServer:
             break  # ERR: this clip is not one the server reads; the CLI decides
         return self.fallback.transcribe(wav, language=language)
 
+    def start(self) -> None:
+        """Load the model now, so the first command does not wait for it. If that fails, clips go to the CLI."""
+        if self._proc is None or self._proc.poll() is not None:
+            try:
+                self._start()
+            except (OSError, TranscriptionError):
+                self._stop()
+
     def close(self) -> None:
         self._stop()

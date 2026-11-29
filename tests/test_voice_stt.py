@@ -64,6 +64,13 @@ class CanaryServerTests(unittest.TestCase):
         self.server._proc.wait()
         self.assertEqual(self.server.transcribe(Path("b.wav")), "vypni televizor sk")
 
+    def test_start_loads_the_model_before_the_first_clip(self):
+        self.server.start()
+        loaded = self.server._proc
+        self.assertIsNotNone(loaded)
+        self.assertEqual(self.server.transcribe(Path("a.wav")), "vypni televizor sk")
+        self.assertIs(self.server._proc, loaded)
+
     def test_a_missing_server_falls_back_to_the_cli(self):
         broken = CanaryServer(binary=Path(self.dir.name) / "missing", model=Path("m.gguf"), fallback=self.cli)
         self.assertEqual(broken.transcribe(Path("c.wav")), "from cli")
