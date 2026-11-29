@@ -76,6 +76,14 @@ class SystemMute:
         finally:
             self._restore_to = None
 
+    def unmute_for_speech(self) -> None:
+        """Speech must be audible: unmute the system output even if an earlier question left it muted."""
+        try:
+            if self._muted():
+                self._run("set volume output muted false")
+        except (OSError, RuntimeError):
+            pass
+
 
 def _osascript(script: str) -> str:
     import subprocess

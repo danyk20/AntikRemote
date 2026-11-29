@@ -154,3 +154,15 @@ class LlmValidationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ChannelConfidenceTests(unittest.TestCase):
+    def test_spoken_slovak_ending_with_hyphen_is_confident(self):
+        from antik_voice.intents import channel_confidence
+        from catalog import load_channels
+
+        channels = load_channels()
+        self.assertEqual(channel_confidence("joj ku", channels), 1.0)
+        self.assertEqual(channel_confidence("jojku", channels), 1.0)
+        self.assertLess(channel_confidence("prekmi", channels), 0.8)  # a misheard name is still asked
+

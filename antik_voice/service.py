@@ -30,7 +30,7 @@ from antik_voice.llm_backend import RemoteBackend
 from antik_voice.models import resolve_speech_model, resolve_wakeword_model
 from antik_voice.retention import prune_old_recordings, start_periodic_prune
 from antik_voice.stt import CanaryCli
-from antik_voice.tv import SystemMute
+from antik_voice.tv import SystemMute, TvAudio
 from antik_voice.wakeword import OpenWakeWordDetector
 from catalog import load_channels
 
@@ -203,7 +203,9 @@ def main(argv=None):
         frames.put(indata[:, 0].copy())
 
     detector = LoggingDetector(wakeword, threshold=args.threshold)
-    tv = None if args.no_mute else SystemMute()
+    tv = None if args.no_mute else SystemMute()  # the whole system while a command is heard
+    player = None if args.no_mute else TvAudio(args.api)  # only the web TV, while a question is asked
+    awaiting = {"answer": False}
 
     def drain():
         dropped = 0
@@ -222,14 +224,30 @@ def main(argv=None):
         drain()  # recording starts after the chime and mute, so drop what the mic heard meanwhile
 
     def on_done():
+        if feedback["value"] == "ask" and not awaiting["answer"]:
+            # A question: mute only the web TV, keep the speakers on, say the question, then listen for yes or no.
+            if player:
+                player.mute_for_command()
+            if tv:
+                tv.unmute_for_speech()
+            if not args.no_speech and feedback["speech"]:
+                speak(feedback["speech"])
+            listener.listen_now()
+            awaiting["answer"] = True
+            feedback["value"], feedback["speech"] = None, None
+            return
+        if awaiting["answer"] and feedback["value"] is None:
+            dialog.pending = None  # no yes or no was heard: drop the question
         if tv:
             tv.restore()
+        if awaiting["answer"]:
+            awaiting["answer"] = False
+            if player:
+                player.restore()  # the TV goes back to its previous sound state
         if not args.no_chime and feedback["value"] in ("ok", "retry"):
             play_chime(OK_CHIME if feedback["value"] == "ok" else RETRY_CHIME)
-        if not args.no_speech and feedback["value"] in ("ok", "retry", "ask") and feedback["speech"]:
+        if not args.no_speech and feedback["value"] in ("ok", "retry") and feedback["speech"]:
             speak(feedback["speech"])
-        if feedback["value"] == "ask" and tv:
-            tv.mute_hold()
         feedback["value"], feedback["speech"] = None, None
 
     listener = Listener(detector=detector, transcribe=transcribe, on_text=on_text, config=ListenerConfig(),

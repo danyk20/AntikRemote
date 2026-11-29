@@ -66,6 +66,14 @@ class Listener:
         else:
             self._listening(frame)
 
+    def listen_now(self) -> None:
+        """Listen for an answer right away, without the wake word (used for yes or no)."""
+        self.state = State.LISTENING
+        self._buffer = []
+        self._listen_started = self._elapsed
+        self._silence = 0.0
+        self._heard_speech = False
+
     def _idle(self, frame: np.ndarray) -> None:
         self._background.append(_rms(frame))
         del self._background[:-60]  # about 5 s of recent idle frames

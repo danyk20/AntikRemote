@@ -33,29 +33,31 @@ class Outcome:
 
 
 def describe(intent: Intent) -> str:
-    """Slovak confirmation question for a model-proposed intent."""
+    """Slovak question for a model-proposed intent. Every question starts with "Chceš, aby som ..."."""
     args = intent.args
     match intent.name:
         case "set_volume":
-            return f"Nastaviť hlasitosť na {args['volume']}?"
+            task = f"nastavil hlasitosť na {args['volume']}"
         case "change_volume":
             delta = args["delta"]
-            return f"Zvýšiť hlasitosť o {delta}?" if delta > 0 else f"Znížiť hlasitosť o {-delta}?"
+            task = f"zvýšil hlasitosť o {delta}" if delta > 0 else f"znížil hlasitosť o {-delta}"
         case "set_muted":
-            return "Stlmiť zvuk?" if args["muted"] else "Zapnúť zvuk?"
+            task = "stíšil zvuk" if args["muted"] else "zapol zvuk"
         case "set_fullscreen":
-            return "Zapnúť celú obrazovku?" if args["enabled"] else "Vypnúť celú obrazovku?"
+            task = "zapol celú obrazovku" if args["enabled"] else "vypol celú obrazovku"
         case "set_timer":
-            return f"Vypnúť o {int(args['minutes'])} minút?"
+            task = f"vypol o {int(args['minutes'])} minút"
         case "cancel_timer":
-            return "Zrušiť časovač?"
+            task = "zrušil časovač"
         case "stop":
-            return "Zastaviť prehrávanie?"
+            task = "zastavil prehrávanie"
         case "status":
-            return "Povedať, čo práve beží?"
+            task = "povedal, čo práve beží"
         case "play":
-            return f"Prepnúť na {args['channel']}?"
-    return "Vykonať tento príkaz?"
+            task = f"prepol na {args['channel'].replace(' ', '')}"  # "joj ku" is asked as "jojku"
+        case _:
+            task = "vykonal tento príkaz"
+    return f"Chceš, aby som {task}?"
 
 
 class Dialog:

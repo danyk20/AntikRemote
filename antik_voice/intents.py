@@ -199,11 +199,16 @@ def channel_confidence(query: str, channels: dict[str, Channel]) -> float:
     def soundalike(text: str) -> str:
         return text.replace("y", "i")
     best = 0.0
+    prefixed = []
     for channel in channels.values():
         name = soundalike(normalize(channel.name))
         if soundalike(term) == name or soundalike(term) == soundalike(normalize(channel.id)):
             return 1.0
+        if name and soundalike(term).startswith(name):
+            prefixed.append(channel)
         best = max(best, difflib.SequenceMatcher(None, soundalike(term), name).ratio())
+    if len(prefixed) == 1:
+        return 1.0  # "joj ku" or "jojku": the word starts with exactly one channel name, the same rule resolve_channel uses
     return best
 
 

@@ -27,7 +27,7 @@ class DialogTests(unittest.TestCase):
         dialog = Dialog(model)
         outcome = dialog.handle("Nastal hlasitosť na tej ceď")
         self.assertEqual(outcome.kind, "ask")
-        self.assertEqual(outcome.speech, "Nastaviť hlasitosť na 30?")
+        self.assertEqual(outcome.speech, "Chceš, aby som nastavil hlasitosť na 30?")
         self.assertEqual(dialog.pending, Intent("set_volume", {"volume": 30}))
 
     def test_yes_executes_the_pending_proposal(self):
@@ -71,9 +71,9 @@ class DialogTests(unittest.TestCase):
         self.assertEqual(Dialog(None).handle("Nestal plasitosť na tej ceď").kind, "unknown")
 
     def test_questions_are_in_slovak_for_each_intent(self):
-        self.assertEqual(describe(Intent("change_volume", {"delta": -10})), "Znížiť hlasitosť o 10?")
-        self.assertEqual(describe(Intent("set_timer", {"minutes": 15.0})), "Vypnúť o 15 minút?")
-        self.assertEqual(describe(Intent("play", {"channel": "Markíza"})), "Prepnúť na Markíza?")
+        self.assertEqual(describe(Intent("change_volume", {"delta": -10})), "Chceš, aby som znížil hlasitosť o 10?")
+        self.assertEqual(describe(Intent("set_timer", {"minutes": 15.0})), "Chceš, aby som vypol o 15 minút?")
+        self.assertEqual(describe(Intent("play", {"channel": "Markíza"})), "Chceš, aby som prepol na Markíza?")
 
 
 if __name__ == "__main__":
