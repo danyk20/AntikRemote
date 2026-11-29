@@ -25,18 +25,20 @@ if [ ! -d "/Applications/Brave Browser.app" ] && [ ! -d "$HOME/Applications/Brav
 fi
 
 mkdir -p "$MODELS"
+
+# Download the public models (Slovak speech model from Hugging Face), checked against their SHA-256.
+log "checking voice models (the Slovak speech model is about 3.9 GB on first install)"
+uv run --locked python -m antik_voice.models || log "some models failed; see above, then run this again"
+
 missing=()
-for name in wakeword/antik_v2.onnx; do
-  [ -f "$MODELS/$name" ] || missing+=("$name")
-done
+[ -f "$MODELS/wakeword/antik_v2.onnx" ] || missing+=("wakeword/antik_v2.onnx (not published; copy it from a working install)")
 if ! ls "$MODELS"/canary-1b-v2-sk-F32.gguf "$MODELS"/canary-1b-v2-F16.gguf >/dev/null 2>&1; then
-  missing+=("canary-1b-v2-sk-F32.gguf (or canary-1b-v2-F16.gguf)")
+  missing+=("a speech model (canary-1b-v2-sk-F32.gguf)")
 fi
 if [ ${#missing[@]} -gt 0 ]; then
-  log "Voice models are missing from $MODELS:"
+  log "Still missing from $MODELS:"
   printf '         - %s\n' "${missing[@]}"
-  log "Copy them from a working install (they are not published yet). Voice control will not start until they are there."
-  log "Continuing: the API and Brave will start at login; the voice service waits for the models."
+  log "Voice control will not start until they are there. The API and Brave still start at login."
 fi
 
 # 2. Voice environments and tools.

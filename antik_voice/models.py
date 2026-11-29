@@ -25,7 +25,8 @@ class ModelFile:
 MANIFEST = [
     # Default speech model: Canary 1B v2 tuned for Slovak.
     ModelFile("canary-1b-v2-sk-F32.gguf", "speech, Slovak (default)",
-              "a9ea59f98d8ea3091a62b1e77f275169b2c0b3eeedf2fae4ed0f16d4efa8c084", None),
+              "a9ea59f98d8ea3091a62b1e77f275169b2c0b3eeedf2fae4ed0f16d4efa8c084",
+              "https://huggingface.co/danyk20/antik-canary-sk-gguf/resolve/main/canary-1b-v2-sk-F32.gguf"),
     # Alternative speech model, better tuned for English. Selected with ANTIK_SPEECH_MODEL.
     ModelFile("canary-1b-v2-F16.gguf", "speech, multilingual (English option)",
               "eadda53cd1652d65cd12ff7ac4b7dc64cba1ce9837aae0c86e4222e8db89e320",
@@ -132,3 +133,26 @@ def install_all_in_background(directory: Path = MODELS_DIR) -> threading.Thread:
     thread = threading.Thread(target=run, name="model-installer", daemon=True)
     thread.start()
     return thread
+
+
+# Downloaded by default. The English speech model and the Gemma model are large optional downloads, so they
+# are fetched only when you ask for them by name: python -m antik_voice.models canary-1b-v2-F16.gguf
+DEFAULT_DOWNLOADS = ["canary-1b-v2-sk-F32.gguf"]
+
+
+def main(names=None) -> int:
+    """Download and verify the default models, or the ones named on the command line."""
+    status = 0
+    wanted = names or DEFAULT_DOWNLOADS
+    for model in (m for m in MANIFEST if m.name in wanted):
+        result = install(model)
+        print(f"{model.name}: {result}", flush=True)
+        if result.startswith("failed"):
+            status = 1
+    return status
+
+
+if __name__ == "__main__":
+    import sys
+
+    raise SystemExit(main(sys.argv[1:] or None))
