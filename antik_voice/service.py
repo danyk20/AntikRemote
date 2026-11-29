@@ -24,6 +24,7 @@ from antik_voice import audio as audio_io
 from antik_voice.dialog import Dialog
 from antik_voice.executor import run as run_command
 from antik_voice.intents import parse
+from antik_voice import logs
 from antik_voice.listener import FRAME_SECONDS, Listener, ListenerConfig
 from antik_voice.llm_backend import RemoteBackend
 from antik_voice.models import resolve_speech_model, resolve_wakeword_model
@@ -121,7 +122,7 @@ def build_parser():
 
 def configure_logging(path: Path):
     path.parent.mkdir(parents=True, exist_ok=True)
-    handlers = [logging.StreamHandler(sys.stderr), logging.FileHandler(path, encoding="utf-8")]
+    handlers = [logging.StreamHandler(sys.stderr), logs.file_handler(path)]
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", handlers=handlers)
 
 
@@ -151,6 +152,7 @@ def main(argv=None):
     if removed:
         log.info("deleted %d recordings older than 24 hours", removed)
     start_periodic_prune()  # recordings older than 24 hours are deleted hourly while the service runs
+    logs.start_periodic_rotation()  # logs over 5 MB are rotated hourly, keeping 5 backups
 
     stt = CanaryCli(binary=args.canary_cli, model=speech)
     dialog = Dialog(model=None if args.no_llm else RemoteBackend(args.llm_url))

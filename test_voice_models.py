@@ -83,5 +83,26 @@ class RetentionTests(unittest.TestCase):
             self.assertTrue(note.exists())  # only .wav recordings are removed
 
 
+class LogRotationTests(unittest.TestCase):
+    def test_rotates_big_log_and_keeps_numbered_backups(self):
+        from antik_voice import logs
+
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "voice.log"
+            log.write_bytes(b"x" * 100)
+            self.assertFalse(logs.rotate_file(log, max_bytes=200, keep=2))  # small enough, left alone
+            log.write_bytes(b"a" * 300)
+            self.assertTrue(logs.rotate_file(log, max_bytes=200, keep=2))
+            self.assertEqual(log.stat().st_size, 0)
+            self.assertEqual(Path(f"{log}.1").read_bytes(), b"a" * 300)
+            log.write_bytes(b"b" * 300)
+            logs.rotate_file(log, max_bytes=200, keep=2)
+            self.assertEqual(Path(f"{log}.1").read_bytes(), b"b" * 300)
+            self.assertEqual(Path(f"{log}.2").read_bytes(), b"a" * 300)
+            log.write_bytes(b"c" * 300)
+            logs.rotate_file(log, max_bytes=200, keep=2)
+            self.assertFalse(Path(f"{log}.3").exists())  # only `keep` backups
+
+
 if __name__ == "__main__":
     unittest.main()

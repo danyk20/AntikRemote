@@ -2,7 +2,7 @@
 
   uv run --locked python -m antik_voice.wakeword_training record    # guided recording, at least 70 takes
   uv run --locked python -m antik_voice.wakeword_training status    # what is recorded and what is wrong
-  uv run --locked python -m antik_voice.wakeword_training train     # needs the train extra, see the README
+  uv run --locked --extra train python -m antik_voice.wakeword_training train   # downloads the public data on first use, then trains
 
 Takes are saved in .antik-remote/wakeword/takes. Run `record` again at any time to add takes or
 to redo one (`--redo N`). Training always uses every valid take in that folder.
@@ -24,8 +24,11 @@ TAKE_SECONDS = 2.5
 WORD = "Antik"
 TAKES_DIR = Path(".antik-remote/wakeword/takes")
 MANIFEST = "manifest.json"
-MODEL_OUT = Path(".antik-remote/models/wakeword/antik_v2.onnx")
-TRAINER = Path(__file__).resolve().parent.parent / "scripts" / "train_wakeword.py"
+MODEL_OUT = Path(".antik-remote/wakeword/candidates/antik_v2.onnx")  # a candidate: copy it into models/wakeword once checked
+ROOT = Path(__file__).resolve().parent.parent
+TRAINER = ROOT / "scripts" / "train_wakeword.py"
+FETCHER = ROOT / "scripts" / "fetch_wakeword_data.py"
+FEATURES = Path(".antik-remote/wakeword/features")
 
 # Quality limits for one take.
 MIN_PEAK = 1500        # below this the take is probably silent or far away
@@ -156,19 +159,35 @@ def print_status(report: dict, say=print) -> None:
         say(f"Record {report['still_needed']} more: uv run --locked python -m antik_voice.wakeword_training record")
 
 
+def prepare(yes: bool) -> int:
+    """Download the public negative and validation data needed for training (about 3.2 GB, resumable)."""
+    print("This downloads openWakeWord's public feature sets, about 3.2 GB in total:")
+    print("  validation_set_features.npy (about 185 MB) and negative_features_partial.npy (about 3 GB)")
+    print(f"  from huggingface.co/datasets/davidscripka/openwakeword_features into {FEATURES}")
+    if not yes:
+        print("Run again with --yes to start the download.")
+        return 1
+    import subprocess
+
+    return subprocess.run(["uv", "run", "--locked", "python", str(FETCHER)], cwd=ROOT, check=False).returncode
+
+
 def train(folder: Path = TAKES_DIR, steps: int = 6000) -> int:
     report = status(folder)
     if not report["ready"]:
         print_status(report)
         return 2
-    if not TRAINER.exists():
-        print(f"trainer missing: {TRAINER}", file=sys.stderr)
-        return 2
+    if not (FEATURES / "negative_features_partial.npy").exists():
+        print("Training data is not on this computer yet. Downloading it now (about 3.2 GB, resumable).")
+        if prepare(yes=True) != 0:
+            print("The download did not finish. Run the same command again to resume it.")
+            return 2
     import subprocess
 
-    command = [sys.executable, str(TRAINER), "--takes", str(folder), "--out", str(MODEL_OUT), "--steps", str(steps)]
+    command = ["uv", "run", "--locked", "--extra", "train", "python", str(TRAINER),
+               "--takes", str(folder), "--features", str(FEATURES), "--out", str(MODEL_OUT), "--steps", str(steps)]
     started = time.time()
-    result = subprocess.run(command, check=False)
+    result = subprocess.run(command, cwd=ROOT, check=False)
     print(f"training finished in {(time.time() - started) / 60:.1f} min with exit code {result.returncode}")
     return result.returncode
 
@@ -180,7 +199,9 @@ def main(argv=None) -> int:
     rec.add_argument("--count", type=int, default=MIN_TAKES, help=f"takes to record now (default {MIN_TAKES})")
     rec.add_argument("--redo", type=int, default=None, help="record take number N again")
     sub.add_parser("status", help="show how many valid takes there are")
-    tr = sub.add_parser("train", help="train the wake-word model from the valid takes")
+    pre = sub.add_parser("prepare", help="download the public training data (about 3.2 GB)")
+    pre.add_argument("--yes", action="store_true", help="confirm the download")
+    tr = sub.add_parser("train", help="train the wake-word model from the valid takes (downloads data on first use)")
     tr.add_argument("--steps", type=int, default=6000)
     args = parser.parse_args(argv)
 
@@ -194,6 +215,8 @@ def main(argv=None) -> int:
     if args.command == "status":
         print_status(status())
         return 0
+    if args.command == "prepare":
+        return prepare(args.yes)
     return train(steps=args.steps)
 
 

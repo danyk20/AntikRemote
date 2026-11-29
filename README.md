@@ -171,7 +171,15 @@ The wake word "Antik" works best when it is recorded in your own voice and room.
 
 Takes are stored in `.antik-remote/wakeword/takes/`, with a `manifest.json` file. To add more takes or retrain later, run `record` again: numbering continues from the last take.
 
-Training from the takes uses the `train` command, which needs a trainer script and the openWakeWord training data. That trainer is not in the repo yet, so `train` currently stops with "trainer missing". This is the next step before the wake word can be retrained from the takes.
+Train the model from your takes, in the project folder:
+
+```sh
+uv run --locked --extra train python -m antik_voice.wakeword_training train
+```
+
+On first use the command downloads the public training data (about 3.2 GB) from Hugging Face. It is resumable: run the same command again if the download stops. Then it trains, writes the new model to `.antik-remote/wakeword/candidates/antik_v2.onnx` (the service does not use it until you copy it), and reports how many of your held-out takes it detects. Training takes a few minutes on an Apple Silicon Mac. The `--extra train` option installs PyTorch, which is large, so the first run takes longer.
+
+Intel Macs: the training extra does not install on Intel Macs yet, because its PyTorch version has no Intel build. Train on an Apple Silicon Mac, then copy the resulting `antik_v2.onnx` to the iMac. Copy it to `.antik-remote/models/wakeword/antik_v2.onnx`. The voice service only needs the model to run, and it runs on Intel.
 
 ### Privacy
 
@@ -189,6 +197,8 @@ Training from the takes uses the `train` command, which needs a trainer script a
 - **Setup failed:** read `.antik-remote/setup-voice.log`.
 
 ### Licenses and attribution
+
+ANTIK Remote is licensed under the MIT License. See [LICENSE](LICENSE).
 
 - Canary 1B v2 (NVIDIA) and the Slovak fine-tune by KInIT are licensed under CC-BY-4.0.
 - Gemma 4 E4B (GGUF by Unsloth) is listed as Apache-2.0 on its Hugging Face page.

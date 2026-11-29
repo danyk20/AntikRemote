@@ -2,7 +2,7 @@
 name = "antik-remote"
 version = "0.1.0"
 description = "ANTIK WebTV channel discovery and browser control"
-requires-python = ">=3.12"
+requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.165.0",
     "httpx>=0.27",
@@ -14,6 +14,24 @@ dependencies = [
     "selenium>=4.54.0",
     "sounddevice>=0.5.6",
     "uvicorn>=0.54.0",
+]
+
+[project.optional-dependencies]
+# Only for training the wake word: `uv sync --extra train`.
+train = [
+    "acoustics==0.2.6",
+    "audiomentations==0.43.1",
+    "mutagen==1.48.1",
+    "onnx>=1.23.2",
+    "pronouncing==0.3.0",
+    "pyyaml>=6.0.4",
+    "speechbrain==1.1.2",
+    "torch==2.15.0",
+    "torch-audiomentations==0.12.0",
+    "torchaudio==2.11.1",
+    "torchinfo==1.8.0",
+    "torchmetrics==1.9.0",
+    "tqdm==4.70.1",
 ]
 
 [tool.uv]

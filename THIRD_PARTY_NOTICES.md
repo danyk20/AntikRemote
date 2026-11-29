@@ -1,5 +1,7 @@
 # Third-party notices
 
+The project itself is licensed under the MIT License (see `LICENSE`).
+
 ANTIK Remote uses the components below. Each keeps its own license. The full list of Python packages is in `uv.lock`.
 
 ## Speech and command models
