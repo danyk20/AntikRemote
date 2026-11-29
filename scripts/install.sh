@@ -92,6 +92,11 @@ preflight() {
   esac
   log "macOS $version, CPU $arch"
 
+  # The uv installer puts uv in ~/.local/bin and adds that to your shell profile only for new Terminal windows.
+  if ! command -v uv >/dev/null 2>&1 && [ -x "$HOME/.local/bin/uv" ]; then
+    export PATH="$HOME/.local/bin:$PATH"
+    log "found uv in $HOME/.local/bin (not on PATH in this window); using it for this install"
+  fi
   if ! command -v uv >/dev/null 2>&1; then
     die "uv is not installed. Install it with: curl -LsSf https://astral.sh/uv/install.sh | sh  (then open a new Terminal)"
   fi
