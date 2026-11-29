@@ -147,9 +147,10 @@ def install_all_in_background(directory: Path = MODELS_DIR) -> threading.Thread:
     return thread
 
 
-# Downloaded by default. The English speech model and the Gemma model are large optional downloads, so they
-# are fetched only when you ask for them by name: python -m antik_voice.models canary-1b-v2-F16.gguf
-DEFAULT_DOWNLOADS = ["canary-1b-v2-sk-F32.gguf"]
+# Downloaded by the install, so they are on disk before the first start. The English speech model is a large
+# optional download, fetched only when you ask for it by name: python -m antik_voice.models canary-1b-v2-F16.gguf
+# (the Gemma command model is included; the service would otherwise download it in the background at first start).
+DEFAULT_DOWNLOADS = ["canary-1b-v2-sk-F32.gguf", "gemma-4-E4B-it-UD-Q2_K_XL.gguf"]
 
 
 def main(names=None) -> int:

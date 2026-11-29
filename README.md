@@ -167,7 +167,7 @@ The first build compiles two libraries and takes several minutes.
 
 ### Models
 
-The models are downloaded into `.antik-remote/models/` on first start. Each file is checked against a SHA-256 checksum before it is used.
+`scripts/install.sh` downloads the speech model and the Gemma command model into `.antik-remote/models/` before the first start, so the first start has everything it needs. The English speech model is optional: `uv run --locked python -m antik_voice.models canary-1b-v2-F16.gguf`. If a download failed during the install, the service retries it in the background at the next start. Each file is checked against a SHA-256 checksum before it is used.
 
 | File | Purpose | Source |
 | --- | --- | --- |
