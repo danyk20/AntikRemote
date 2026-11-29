@@ -15,6 +15,27 @@ uv run antik-doctor
 
 `scripts/install.sh` installs voice control by default. Use `scripts/install.sh --no-voice` to skip it, and `scripts/install.sh --browser NAME` to choose the playback browser (for example `safari`, `chrome` or `brave`). `uv run antik-doctor` checks the installation and prints what still needs attention.
 
+## Start voice control (one command)
+
+Run this in Terminal from the project folder. It starts Brave with its debugging port (if it isn't already), the API, and the voice service that listens for "Antik":
+
+```sh
+cd ~/AntikRemote
+scripts/start.sh
+```
+
+Wait for `listening`, then say **"Antik"**, wait for the chime, and say the command (for example "Zapni zvuk" or "Prepni na Markizu"). Keep the window open. Press Ctrl+C to stop.
+
+Options: `--no-brave` (do not touch Brave), `--no-llm` (no Gemma command service), `--no-mute` (keep the TV sound on).
+
+### Start after every restart
+
+`scripts/install.sh` installs a login item. At each login it opens a Terminal window that runs `scripts/start.sh`, so Brave, the API and voice control come back by themselves. It runs in Terminal because Terminal has microphone access; a background service does not get sound from the microphone.
+
+The first time, macOS may ask whether Terminal may control Terminal or use the microphone. Allow both.
+
+To remove the login item: `scripts/install_autostart.sh --uninstall`. To run without voice control (API and Brave only, in the background): `scripts/install.sh --no-voice`.
+
 ## Requirements
 
 - A Mac (macOS 12 or newer) logged into its graphical desktop, with a microphone for voice control.
@@ -169,13 +190,7 @@ ANTIK_SPEECH_MODEL=.antik-remote/models/canary-1b-v2-F16.gguf uv run --locked py
 
 ### Run
 
-Start the API, the Gemma command service, and the voice service, each in its own Terminal window from the project folder:
-
-```sh
-uv run --locked antik_api.py
-.antik-remote/tools/llm-venv/bin/python -m antik_voice.llm_server --port 8790
-uv run --locked python -m antik_voice
-```
+Use the one-command start described at the top of this section (`scripts/start.sh`). It starts Brave, the API, the Gemma command service (if its model is installed) and the voice service in one window. To start the parts by hand, see the manual steps in the troubleshooting section.
 
 The Gemma service is optional. Without it, start the voice service with `--no-llm`.
 

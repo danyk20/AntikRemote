@@ -14,6 +14,7 @@ import os
 import subprocess
 import sys
 import time
+import urllib.request
 from pathlib import Path
 
 from antik_remote.config import API_PORT, LLM_PORT, llm_python, url_for
@@ -26,12 +27,55 @@ PROJECT = PROJECT_ROOT
 DEFAULT_LLM_PYTHON = llm_python()
 GEMMA_MODEL = MODELS_DIR / "gemma-4-E4B-it-UD-Q2_K_XL.gguf"  # optional command model, downloaded by name
 START_TIMEOUT = 30.0
+BRAVE_APP = "Brave Browser"
+BRAVE_PORT = int(os.environ.get("ANTIK_BRAVE_PORT", "9222"))
+
+
+def brave_port_open(port: int = BRAVE_PORT) -> bool:
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/json/version", timeout=2):
+            return True
+    except OSError:
+        return False
+
+
+def brave_running() -> bool:
+    return subprocess.run(["pgrep", "-x", BRAVE_APP], capture_output=True).returncode == 0
+
+
+def ensure_brave(port: int = BRAVE_PORT, timeout: float = 60.0) -> bool:
+    """Make sure Brave is listening on the debugging port. Brave ignores the port when it was already running,
+    so a running Brave without the port is quit (cleanly, so it saves its state) and started again with it."""
+    if brave_port_open(port):
+        print(f"[start] Brave already listening on port {port}", flush=True)
+        return True
+    if brave_running():
+        print(f"[start] Brave is running without the debugging port; quitting it and starting it again with port {port}."
+              " Brave windows will be restored by Brave when it reopens.", flush=True)
+        subprocess.run(["osascript", "-e", f'quit app "{BRAVE_APP}"'], capture_output=True)
+        deadline = time.monotonic() + 30
+        while brave_running() and time.monotonic() < deadline:
+            time.sleep(0.5)
+        if brave_running():
+            print("[start] Brave did not quit; quit it yourself (Cmd+Q) and run this again", file=sys.stderr, flush=True)
+            return False
+    print(f"[start] starting Brave with remote debugging on port {port}", flush=True)
+    subprocess.run(["open", "-a", BRAVE_APP, "--args", f"--remote-debugging-port={port}"], check=False)
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if brave_port_open(port):
+            print(f"[start] Brave is listening on port {port}", flush=True)
+            return True
+        time.sleep(1)
+    print(f"[start] Brave did not open port {port}; see the message above", file=sys.stderr, flush=True)
+    return False
 
 
 def split_args(argv):
     """Return (launcher options, options for the voice service)."""
     parser = argparse.ArgumentParser(prog="antik_voice.start", add_help=False)
     parser.add_argument("--no-llm", action="store_true", help="do not start the Gemma command service")
+    parser.add_argument("--no-brave", action="store_true", help="do not start or check Brave")
     parser.add_argument("--browser", default=None, help="browser the API should use (see antik_api.py)")
     parser.add_argument("--api-port", type=int, default=API_PORT)
     parser.add_argument("--llm-python", type=Path, default=DEFAULT_LLM_PYTHON)
@@ -101,6 +145,8 @@ def main(argv=None):
 
     children = []
     try:
+        if not launcher.no_brave and not ensure_brave():
+            return 1
         children = start_children(launcher)
         return voice_main(voice_args)
     except RuntimeError as error:

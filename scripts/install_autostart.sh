@@ -97,8 +97,11 @@ remove_all
 ITEMS=()
 # The launcher restarts only after a failure (for example, models not copied yet), at most every 5 minutes.
 if [ "$NO_VOICE" -eq 0 ]; then
-  plist com.antik.remote.start "$(arg "$UV"; arg run; arg --locked; arg python; arg -m; arg antik_voice.start)" start true \
-    "  <dict><key>SuccessfulExit</key><false/></dict>" 300
+  # The voice service needs the microphone. A login item started by launchd gets silent audio, while Terminal
+  # has microphone access, so the item opens a Terminal window that runs scripts/start.sh (Brave, API, voice).
+  # Keep that window open while you use voice control; closing it stops the voice service.
+  APPLE_SCRIPT="tell application \"Terminal\" to do script \"cd '$ROOT' && scripts/start.sh\""
+  plist com.antik.remote.start "$(arg /usr/bin/osascript; arg -e; arg "$APPLE_SCRIPT")" start false "  <false/>" 30
   ITEMS+=(com.antik.remote.start)
 else
   plist com.antik.remote.api "$(arg "$UV"; arg run; arg --locked; arg antik_api.py)" api true \
@@ -106,7 +109,7 @@ else
   ITEMS+=(com.antik.remote.api)
 fi
 # `open` hands Brave to macOS and exits, so KeepAlive stays off: Brave is not restarted after you quit it.
-if [ "$NO_BRAVE" -eq 0 ]; then
+if [ "$NO_BRAVE" -eq 0 ] && [ "$NO_VOICE" -eq 1 ]; then
   plist com.antik.remote.brave "$(arg /usr/bin/open; arg -a; arg "Brave Browser"; arg --args; arg "--remote-debugging-port=$BRAVE_PORT")" brave false "  <false/>" 30
   ITEMS+=(com.antik.remote.brave)
 fi
@@ -117,7 +120,7 @@ done
 echo "Installed. Logs are in $LOGS. Status: launchctl list | grep com.antik.remote"
 
 # Brave ignores the debugging port if it was already running without it. Check the port and say what to do.
-if [ "$NO_BRAVE" -eq 0 ]; then
+if [ "$NO_BRAVE" -eq 0 ] && [ "$NO_VOICE" -eq 1 ]; then
   for _ in $(seq 1 20); do
     curl -s -m 2 "http://127.0.0.1:$BRAVE_PORT/json/version" >/dev/null 2>&1 && break
     sleep 1
