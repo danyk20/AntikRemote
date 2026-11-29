@@ -5,6 +5,7 @@ Every value can be overridden with an environment variable:
   ANTIK_API_PORT     API port (default 8787)
   ANTIK_LLM_PORT     Gemma command service port (default 8790)
   ANTIK_BRAVE_PORT   Brave remote-debugging port (default 9222)
+  ANTIK_TV_TAP_PORT  UDP port where the TV audio tap sends the TV sound on this Mac (default 8791)
   ANTIK_TOOLS_DIR    folder for the voice tools (default .antik-remote/tools in the project)
   ANTIK_TRANSCRIBE_CLI  path to transcribe-cli (overrides the lookup in transcribe_cli())
   ANTIK_LLM_PYTHON   Python of the Gemma service environment (overrides the lookup in llm_python())
@@ -36,6 +37,7 @@ def url_for(port: int) -> str:
 API_PORT = _port("ANTIK_API_PORT", 8787)
 LLM_PORT = _port("ANTIK_LLM_PORT", 8790)
 BRAVE_PORT = _port("ANTIK_BRAVE_PORT", 9222)
+TAP_PORT = _port("ANTIK_TV_TAP_PORT", 8791)
 API_URL = url_for(API_PORT)
 LLM_URL = url_for(LLM_PORT)
 

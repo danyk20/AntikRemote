@@ -251,6 +251,33 @@ On first use the command downloads the public training data (about 3.2 GB) from 
 
 Intel Macs train too. They use a separate environment in `.antik-remote/train-venv`, built from `scripts/requirements-train-intel.txt` with PyTorch 2.2 (the last release with Intel macOS wheels). The first training run builds it, which takes a few minutes.
 
+### Wake word with the TV on
+
+While the web TV plays, the TV sound is much louder in the microphone than the word "Antik". The player therefore
+copies the TV's own sound (the tap) to the voice service, which uses it in three ways:
+
+- **Echo cancellation** removes the TV from the microphone signal (WebRTC AEC3, from the `livekit` package).
+- **TV guard** ignores a wake word when the TV itself said "Antik" at the same moment.
+- **Retraining** can mix real recorded TV sound into the training data (`--tv-audio`).
+
+The tap runs only while the API runs and a channel plays in Brave. Nothing changes without it: if no TV sound
+arrives, the service listens to the microphone as before. Flags for the service: `--no-tv-tap` (no reference),
+`--no-aec`, `--no-tv-guard`, `--tv-guard-threshold` (default 0.3) and `--tap-port` (default 8791, or
+`ANTIK_TV_TAP_PORT`). To switch the browser tap off without changing the service, start the API with
+`ANTIK_TV_TAP=0`.
+
+To measure a change, record a benchmark on the iMac with the voice service stopped (the API and Brave still run):
+
+```sh
+uv run --locked python tools/record_wake_bench.py tv --minutes 60                 # the TV only, nobody says Antik
+uv run --locked python tools/record_wake_bench.py wake --count 40 --every 15      # say Antik when prompted
+uv run --locked python tools/bench_wakeword.py .antik-remote/wakeword/bench/* \
+    --configs raw,guard,aec,aec+guard --thresholds 0.2,0.3,0.35,0.4,0.5,0.6
+```
+
+The scorer prints detected prompts and false wakes per hour for each setting, and writes a CSV next to the sessions.
+Recordings stay in `.antik-remote/wakeword/bench/` until you delete them by hand; they are not removed automatically.
+
 ### Privacy
 
 - The microphone is always listening, but audio is only recorded after the wake word.

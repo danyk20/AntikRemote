@@ -44,6 +44,7 @@ FETCHER = ROOT / "scripts" / "fetch_wakeword_data.py"
 INTEL_REQUIREMENTS = ROOT / "scripts" / "requirements-train-intel.txt"
 INTEL_ENV = DATA_DIR / "train-venv"  # Intel Macs train in this environment (PyTorch 2.2 has Intel wheels)
 FEATURES = DATA_DIR / "wakeword/features"
+BENCH_DIR = DATA_DIR / "wakeword/bench"  # TV recordings from tools/record_wake_bench.py (optional)
 NOISY_EVERY = 3  # every third take is said with background noise (TV, music, fan)
 
 
@@ -232,6 +233,13 @@ def train_command() -> list[str]:
     return ["uv", "run", "--locked", "--extra", "train", "python"]
 
 
+def tv_session_names(bench: Path = BENCH_DIR) -> list[str]:
+    """Names of the TV-only bench sessions (folders ending in -tv that have a mic.wav)."""
+    if not bench.exists():
+        return []
+    return sorted(p.name for p in bench.glob("*-tv") if (p / "mic.wav").exists())
+
+
 def train(folder: Path = TAKES_DIR, steps: int = 6000, variants: int = 30, minimum: int = MIN_TAKES) -> int:
     report = status(folder, minimum)
     if not report["ready"]:
@@ -245,6 +253,10 @@ def train(folder: Path = TAKES_DIR, steps: int = 6000, variants: int = 30, minim
     command = [*train_command(), str(TRAINER),
                "--takes", str(folder), "--features", str(FEATURES), "--out", str(MODEL_OUT),
                "--steps", str(steps), "--variants", str(variants)]
+    tv_sessions = tv_session_names()
+    if tv_sessions:
+        print(f"using real TV audio from {len(tv_sessions)} session(s): {', '.join(tv_sessions)}")
+        command += ["--tv-audio", str(BENCH_DIR)]
     started = time.time()
     result = subprocess.run(command, cwd=ROOT, check=False)
     print(f"training finished in {(time.time() - started) / 60:.1f} min with exit code {result.returncode}")

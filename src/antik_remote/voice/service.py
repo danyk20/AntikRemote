@@ -21,20 +21,24 @@ import sounddevice as sd
 
 from antik_remote.catalog import load_channels
 from antik_remote.client import call, make_client
-from antik_remote.config import API_URL, LLM_URL, transcribe_cli
+from antik_remote.config import API_URL, LLM_URL, TAP_PORT, transcribe_cli
 from antik_remote.paths import DATA_DIR
 from antik_remote.voice import audio as audio_io
 from antik_remote.voice import logs
+from antik_remote.voice.aec import make_canceller
 from antik_remote.voice.dialog import Dialog
 from antik_remote.voice.executor import run as run_command
-from antik_remote.voice.screen import Screen
+from antik_remote.voice.frontend import Frontend, FrontendConfig
 from antik_remote.voice.intents import parse
-from antik_remote.voice.listener import FRAME_SECONDS, Listener, ListenerConfig
+from antik_remote.voice.listener import FRAME_SECONDS, Detector, Listener, ListenerConfig
 from antik_remote.voice.llm_backend import RemoteBackend
 from antik_remote.voice.models import resolve_speech_model, resolve_wakeword_model
 from antik_remote.voice.retention import prune_old_recordings, start_periodic_prune
+from antik_remote.voice.screen import Screen
 from antik_remote.voice.stt import CanaryCli
 from antik_remote.voice.tv import SystemMute, TvAudio
+from antik_remote.voice.tv_guard import TvGuard
+from antik_remote.voice.tv_reference import ReferenceBuffer, ReferenceReceiver
 from antik_remote.voice.wakeword import OpenWakeWordDetector
 
 RATE = 16000
@@ -93,6 +97,8 @@ def api_reachable(api: str) -> bool:
 
 
 class LoggingDetector(OpenWakeWordDetector):
+    status = None  # optional callable returning extra text for the log line (the TV guard and echo cancellation)
+
     def reset(self):
         reset = getattr(self._model, "reset", None)
         if reset:
@@ -101,8 +107,26 @@ class LoggingDetector(OpenWakeWordDetector):
     def detect(self, frame):
         fired = super().detect(frame)
         if fired:
-            log.info("wake word score=%.2f", self.last_score)
+            log.info("wake word score=%.2f%s", self.last_score, self.status() if self.status else "")
         return fired
+
+
+class GuardedDetector(Detector):
+    """The wake-word detector, but a trigger the TV itself caused (see tv_guard.py) does not count."""
+
+    def __init__(self, inner, frontend, guard):
+        self.inner = inner
+        self.frontend = frontend
+        self.guard = guard
+
+    def detect(self, frame):
+        if not self.inner.detect(frame):
+            return False
+        if self.frontend.reject_wake():
+            log.info("wake rejected: TV said it (mic score=%.2f, tv score=%.2f)", self.inner.last_score,
+                     self.guard.peak())
+            return False
+        return True
 
 
 def build_parser():
@@ -122,6 +146,11 @@ def build_parser():
     parser.add_argument("--no-chime", action="store_true", help="do not play sounds")
     parser.add_argument("--keep-clips", action="store_true", help="keep recorded command clips in .antik-remote/clips")
     parser.add_argument("--log-file", type=Path, default=LOG_FILE)
+    parser.add_argument("--no-tv-tap", action="store_true", help="do not listen to the TV audio tap (no reference)")
+    parser.add_argument("--no-aec", action="store_true", help="do not remove the TV sound from the microphone")
+    parser.add_argument("--no-tv-guard", action="store_true", help="do not ignore wake words that the TV said")
+    parser.add_argument("--tv-guard-threshold", type=float, default=0.3, help="score that counts as the TV saying it")
+    parser.add_argument("--tap-port", type=int, default=TAP_PORT, help="UDP port of the TV audio tap")
     return parser
 
 
@@ -206,7 +235,22 @@ def main(argv=None):
     def callback(indata, frames_count, time_info, status):
         frames.put(indata[:, 0].copy())
 
+    # TV reference: the browser tap sends the TV sound here. Without it the front end passes the mic through.
+    reference = None if args.no_tv_tap else ReferenceBuffer()
+    receiver = ReferenceReceiver(reference, port=args.tap_port).start() if reference else None
+    canceller = make_canceller(reference is not None and not args.no_aec)
+    guard = TvGuard(OpenWakeWordDetector(wakeword, threshold=args.tv_guard_threshold),
+                    threshold=args.tv_guard_threshold) if reference and not args.no_tv_guard else None
+    frontend = Frontend(FrontendConfig(aec=canceller is not None, guard=guard is not None,
+                                       guard_threshold=args.tv_guard_threshold), canceller, guard)
+    if reference:
+        log.info("TV tap on UDP port %d; echo cancellation %s; TV guard %s", args.tap_port,
+                 "on" if canceller else "off", "on" if guard else "off")
+
     detector = LoggingDetector(wakeword, threshold=args.threshold)
+    detector.status = lambda: (f" tv={guard.peak():.2f}" if guard else "") + (
+        f" aec={'on' if canceller else 'off'} delay={frontend.delay_ms or 0:.0f}ms"
+        f" erle={frontend.erle_db or 0:.1f}dB" if reference else "")
     tv = None if args.no_mute else SystemMute()  # the whole system while a command is heard
     player = None if args.no_mute else TvAudio(args.api)  # only the web TV, while a question is asked
     awaiting = {"answer": False}
@@ -254,23 +298,51 @@ def main(argv=None):
             speak(feedback["speech"])
         feedback["value"], feedback["speech"] = None, None
 
-    listener = Listener(detector=detector, transcribe=transcribe, on_text=on_text, config=ListenerConfig(),
+    listener = Listener(detector=GuardedDetector(detector, frontend, guard) if guard else detector,
+                        transcribe=transcribe, on_text=on_text, config=ListenerConfig(),
                         on_wake=on_wake, on_done=on_done)
 
     log.info("listening (threshold %.2f); say 'Antik' then a command. Ctrl+C to stop.", args.threshold)
+    status_at, packets_at_status = time.monotonic(), 0
+    next_status = status_at + 5  # first status line soon after start, then once a minute
     with sd.InputStream(samplerate=RATE, channels=1, dtype="int16", blocksize=FRAME,
                         device=args.device, callback=callback):
         try:
             while True:
-                listener.feed(frames.get())
+                mic = frames.get()
+                ref = None
+                if reference is not None:
+                    if reference.active():
+                        ref = reference.read(FRAME)
+                    else:
+                        reference.read(reference.buffered())  # stale TV audio would be out of step: drop it
+                listener.feed(frontend.process(mic, ref))
+                if reference is not None and frontend.pending_shift is not None:
+                    reference.shift(frontend.pending_shift)  # line the TV reference up with the microphone
+                    frontend.pending_shift = None
                 if busy["transcribed"]:
                     # Audio recorded during transcription is stale: drop it so it cannot trigger a false wake.
                     busy["transcribed"] = False
                     dropped = drain()
                     detector.reset()
+                    if reference is not None:
+                        reference.read(reference.buffered())  # keep the TV reference in step with the microphone
                     log.debug("dropped %d frames recorded during transcription", dropped)
+                if receiver is not None and time.monotonic() >= next_status:
+                    now = time.monotonic()
+                    packets_per_second = (receiver.packets - packets_at_status) / max(1e-6, now - status_at)
+                    status_at, packets_at_status, next_status = now, receiver.packets, now + 60
+                    if reference.active():
+                        log.info("TV tap active: %.1f packets/s, buffered %d ms, delay %.0f ms, ERLE %.1f dB",
+                                 packets_per_second, reference.buffered() * 1000 // RATE,
+                                 frontend.delay_ms or 0, frontend.erle_db or 0)
+                    else:
+                        log.info("TV tap not active: is the API running with Brave and a channel playing?")
         except KeyboardInterrupt:
             log.info("stopped")
+        finally:
+            if receiver is not None:
+                receiver.stop()
     return 0
 
 

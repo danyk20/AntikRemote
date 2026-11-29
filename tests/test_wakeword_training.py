@@ -78,6 +78,18 @@ class FolderTests(unittest.TestCase):
         self.assertEqual(sorted(e["file"] for e in entries), ["0001.wav", "0002.wav"])
 
 
+class TvSessionTests(unittest.TestCase):
+    def test_only_tv_sessions_with_audio_are_used(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bench = Path(tmp)
+            for name in ("20260101-2000-tv", "20260102-2100-tv", "20260103-1900-wake"):
+                (bench / name).mkdir()
+            (bench / "20260102-2100-tv" / "mic.wav").write_bytes(b"x")
+            (bench / "20260101-2000-tv" / "mic.wav").write_bytes(b"x")
+            self.assertEqual(wt.tv_session_names(bench), ["20260101-2000-tv", "20260102-2100-tv"])
+            self.assertEqual(wt.tv_session_names(bench / "missing"), [])
+
+
 class PresetTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

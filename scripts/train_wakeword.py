@@ -8,6 +8,10 @@ Inputs
 - --features: folder with the negative data prepared by `prepare` (negative_features_partial.npy and
   validation_set_features.npy). These are openWakeWord's public feature sets, not your recordings.
 
+- --tv-audio (optional): the bench folder from tools/record_wake_bench.py. Its "*-tv" sessions (the TV playing,
+  nobody saying the word) are mixed into the training variations and used as hard negatives. The newest session is
+  held out and used to report false wakes per hour on real TV sound. Without it, training is unchanged.
+
 Output: the ONNX model at --out, plus a report: how many of your takes it detected, and the false
 alarm rate on the validation set. Ten takes are held out and never trained on, to give that report.
 """
@@ -41,6 +45,7 @@ from openwakeword.train import Model
 from openwakeword.utils import AudioFeatures
 
 from antik_remote.paths import DATA_DIR
+from antik_remote.voice.augment import mix_at_snr, reverb, synthetic_rir, tv_segments
 
 TOTAL = 32000  # 2 s at 16 kHz, 16 frames x 96 features
 SHAPE = (16, 96)
@@ -64,19 +69,56 @@ def fit(clip):
     return clip[start:start + TOTAL]
 
 
-def vary(clip, rng, gen):
-    """One variation: shifted, louder or softer, with background noise at 12-30 dB below the word."""
+def vary(clip, rng, gen, tv=None):
+    """One variation: shifted, louder or softer, with background noise at 12-30 dB below the word.
+    With `tv` (windows of real TV sound), 70 % of variations mix in a TV window at -5..10 dB instead, and half of
+    all variations get a room reverberation."""
     x = fit(clip).astype(np.float32)
     x = np.roll(x, rng.randint(-4000, 4000))
     x *= rng.uniform(0.4, 1.6)
-    power = np.mean(x[x != 0] ** 2) if np.any(x != 0) else 1.0
-    snr = rng.uniform(12, 30)
-    x += gen.normal(0, np.sqrt(power / (10 ** (snr / 10))), x.shape)
+    if tv is not None and len(tv) and rng.random() < 0.7:
+        x = mix_at_snr(x, tv[rng.randrange(len(tv))], rng.uniform(-5, 10))
+    else:
+        power = np.mean(x[x != 0] ** 2) if np.any(x != 0) else 1.0
+        snr = rng.uniform(12, 30)
+        x += gen.normal(0, np.sqrt(power / (10 ** (snr / 10))), x.shape)
+    if tv is not None and rng.random() < 0.5:
+        x = reverb(x, synthetic_rir(gen, rt60=rng.uniform(0.2, 0.6)))
     return np.clip(x, -32768, 32767).astype(np.int16)
 
 
 def windows(features):
     return np.lib.stride_tricks.sliding_window_view(features, SHAPE)[:, 0]
+
+
+def load_tv_sessions(bench: Path | None) -> tuple[list[Path], Path | None]:
+    """The mic.wav files of the "*-tv" sessions: all but the newest for training, the newest held out.
+    With a single session it is used for training only, so no false-wake report is made."""
+    if bench is None:
+        return [], None
+    mics = sorted(p / "mic.wav" for p in bench.glob("*-tv") if (p / "mic.wav").exists())
+    if not mics:
+        return [], None
+    print(f"TV sessions: {[p.parent.name for p in mics]}", flush=True)
+    if len(mics) == 1:
+        print("only one TV session: it is used for training and no held-out TV report is made", flush=True)
+        return mics, None
+    return mics[:-1], mics[-1]
+
+
+def report_tv_holdout(F, session, name, mic_path: Path, chunk_seconds: float = 60) -> None:
+    """False wakes per hour on the held-out TV session, scored in 60 s chunks through the trained model."""
+    samples = read(mic_path)
+    chunk = int(chunk_seconds * 16000)
+    feats = [F.embed_clips(samples[s:s + chunk][None], batch_size=1)[0] for s in range(0, samples.size - 1280, chunk)]
+    hours = samples.size / 16000 / 3600
+    scores = np.concatenate([
+        session.run(None, {name: windows(f).astype(np.float32)})[0].reshape(-1) for f in feats if len(f) >= 16
+    ])
+    for threshold in (0.35, 0.5):
+        above = scores > threshold
+        events = int(np.sum(above[1:] & ~above[:-1]) + above[0])
+        print(f"held-out TV session: false wakes {events / hours:.2f} per hour at threshold {threshold}", flush=True)
 
 
 class ChunkedWindows:
@@ -102,6 +144,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--steps", type=int, default=6000)
     parser.add_argument("--variants", type=int, default=30, help="variations per take")
+    parser.add_argument("--tv-audio", type=Path, default=None, help="bench folder with *-tv sessions (real TV sound)")
     args = parser.parse_args()
 
     # Use every core the Mac reports (PyTorch's default can stay below that).
@@ -121,8 +164,13 @@ def main():
     test_takes, train_takes = takes[:HOLDOUT], takes[HOLDOUT:]
     print(f"takes: {len(train_takes)} for training, {len(test_takes)} held out", flush=True)
 
+    tv_train, tv_holdout = load_tv_sessions(args.tv_audio)
+    tv_windows = tv_segments(tv_train, hop=1.0) if tv_train else None
+    if tv_windows is not None:
+        print(f"TV audio: {len(tv_train)} session(s), {len(tv_windows)} windows for training", flush=True)
+
     started = time.time()
-    clips = [vary(read(p), rng, gen) for p in train_takes for _ in range(args.variants)]
+    clips = [vary(read(p), rng, gen, tv_windows) for p in train_takes for _ in range(args.variants)]
     print(f"made {len(clips)} variations, computing features...", flush=True)
     positive = F.embed_clips(np.stack(clips), batch_size=64).astype(np.float32)
     test_feats = [F.embed_clips(np.stack([fit(read(p))]), batch_size=1)[0] for p in test_takes]
@@ -132,6 +180,13 @@ def main():
     feats = args.features
     positive_path = feats / "takes_positive_train.npy"
     np.save(positive_path, positive)
+    tv_negative_path = None
+    if tv_windows is not None:
+        # Hard negatives: the TV says other words, and the same sound with the word mixed in is not a wake word.
+        tv_negative = F.embed_clips(tv_windows, batch_size=64).astype(np.float32)
+        tv_negative_path = feats / "tv_negative_features.npy"
+        np.save(tv_negative_path, tv_negative)
+        print(f"TV negative features {tv_negative.shape}", flush=True)
     val = np.load(feats / "validation_set_features.npy")
     val_windows = windows(val)[:20000].astype(np.float32)
 
@@ -143,9 +198,14 @@ def main():
         "adversarial_negative": str(feats / "negative_features_partial.npy"),
     }
     labels = {"positive": lambda x: [1 for _ in x], "adversarial_negative": lambda x: [0 for _ in x]}
+    n_per_class = {"positive": 50, "adversarial_negative": 400}
+    if tv_negative_path is not None:
+        files["tv_negative"] = str(tv_negative_path)
+        labels["tv_negative"] = lambda x: [0 for _ in x]
+        n_per_class["tv_negative"] = 100
     generator = mmap_batch_generator(
         files,
-        n_per_class={"positive": 50, "adversarial_negative": 400},
+        n_per_class=n_per_class,
         data_transform_funcs={k: (lambda x, n=16: x) for k in files},
         label_transform_funcs=labels,
     )
@@ -189,6 +249,8 @@ def main():
         events = int(np.sum(above[1:] & ~above[:-1]) + above[0])
         print(f"threshold {threshold}: detected {detected:.0%} of the {HOLDOUT} held-out takes; "
               f"false alarms on validation {events / hours:.2f} per hour", flush=True)
+    if tv_holdout is not None:
+        report_tv_holdout(F, session, name, tv_holdout)
     print("Set the threshold for the service with --threshold (default 0.35).", flush=True)
 
 

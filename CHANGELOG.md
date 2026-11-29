@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/). The HTTP API under `/v1` changes only additively within a major version.
 
+## [Unreleased]
+
+### Added
+
+- Wake word with the TV on: the browser player taps the TV sound (`player_tap.js`, sent over UDP to `ANTIK_TV_TAP_PORT`, default 8791) and the voice service removes it from the microphone with echo cancellation (WebRTC AEC3, `livekit`), ignores wake words the TV itself said, and reports the tap status every minute. Switch the tap off with `ANTIK_TV_TAP=0`; the service flags are `--no-tv-tap`, `--no-aec`, `--no-tv-guard`, `--tv-guard-threshold` and `--tap-port`.
+- Wake-word benchmark: `tools/record_wake_bench.py` records TV audio and prompted "Antik" sessions, `tools/bench_wakeword.py` scores configurations by detected prompts and false wakes per hour.
+- Training can use real recorded TV sound (`--tv-audio`, picked up automatically from `.antik-remote/wakeword/bench`): mixed into the variations at -5 to 10 dB, with room reverberation, and used as hard negatives.
+
 ## [1.0.0]
 
 First stable release. Runs on macOS 12 or newer, on Intel and Apple Silicon.
