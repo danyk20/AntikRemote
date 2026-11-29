@@ -90,7 +90,7 @@ requires-dist = [
     { name = "onnxruntime", specifier = "==1.19.2" },
     { name = "openwakeword", specifier = "==0.6.0" },
     { name = "playwright", specifier = "==1.48.0" },
-    { name = "pronouncing", marker = "extra == 'train'", specifier = "==0.3.0" },
+    { name = "pronouncing", marker = "extra == 'train'", specifier = "==0.2.0" },
     { name = "pyyaml", marker = "extra == 'train'", specifier = ">=6.0.4" },
     { name = "selenium", specifier = ">=4.54.0" },
     { name = "sounddevice", specifier = ">=0.5.6" },
@@ -962,15 +962,12 @@ wheels = [
 
 [[package]]
 name = "pronouncing"
-version = "0.3.0"
+version = "0.2.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cmudict" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f5/cd/87ff0e7fcd1acdb25955735658c61aca75800e1570270e29f3c57da07235/pronouncing-0.3.0.tar.gz", hash = "sha256:349664045d059f44032e5fda626210490b1808e4969194a958dd205c526e978a", size = 17867, upload-time = "2026-04-17T04:07:35.366Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/b7/5d/ecb2b6e822df7fb0c86939b29bc48193e15c350433821e5f4c7d669e79cb/pronouncing-0.3.0-py3-none-any.whl", hash = "sha256:347bd30f00e28048474b99a8f1fc2e80f845dabdd7f3dce9d03c84f02c710f04", size = 5149, upload-time = "2026-04-17T04:07:33.958Z" },
-]
+sdist = { url = "https://files.pythonhosted.org/packages/7f/c6/9dc74a3ddca71c492e224116b6654592bfe5717b4a78582e4d9c3345d153/pronouncing-0.2.0.tar.gz", hash = "sha256:ff7856e1d973b3e16ff490c5cf1abdb52f08f45e2c35e463249b75741331e7c4", size = 17562, upload-time = "2018-07-02T04:13:05.37Z" }
 
 [[package]]
 name = "protobuf"

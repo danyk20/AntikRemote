@@ -23,7 +23,7 @@ train = [
     "audiomentations==0.43.1",
     "mutagen==1.48.1",
     "onnx>=1.23.2",
-    "pronouncing==0.3.0",
+    "pronouncing==0.2.0",
     "pyyaml>=6.0.4",
     "speechbrain==1.1.2",
     "torch==2.15.0",
