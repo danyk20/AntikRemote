@@ -115,6 +115,20 @@ for label in "${ITEMS[@]}"; do
   launchctl bootstrap "gui/$UID_NUM" "$AGENTS/$label.plist"
 done
 echo "Installed. Logs are in $LOGS. Status: launchctl list | grep com.antik.remote"
+
+# Brave ignores the debugging port if it was already running without it. Check the port and say what to do.
 if [ "$NO_BRAVE" -eq 0 ]; then
-  echo "Brave starts with --remote-debugging-port=$BRAVE_PORT. Brave must not already be running at login for the port to apply."
+  for _ in $(seq 1 20); do
+    curl -s -m 2 "http://127.0.0.1:$BRAVE_PORT/json/version" >/dev/null 2>&1 && break
+    sleep 1
+  done
+  if curl -s -m 2 "http://127.0.0.1:$BRAVE_PORT/json/version" >/dev/null 2>&1; then
+    echo "Brave is listening on port $BRAVE_PORT. Playback can connect."
+  else
+    echo "" >&2
+    echo "Brave is not listening on port $BRAVE_PORT yet. This happens when Brave was already open before the install." >&2
+    echo "Quit Brave completely (Cmd+Q, or: osascript -e 'quit app \"Brave Browser\"'), then run:" >&2
+    echo "  open -a \"Brave Browser\" --args --remote-debugging-port=$BRAVE_PORT" >&2
+    echo "The login item will start Brave with the port at every login." >&2
+  fi
 fi
