@@ -14,6 +14,7 @@ alarm rate on the validation set. Ten takes are held out and never trained on, t
 
 import argparse
 import json
+import os
 import random
 import time
 import wave
@@ -78,6 +79,22 @@ def windows(features):
     return np.lib.stride_tricks.sliding_window_view(features, SHAPE)[:, 0]
 
 
+class ChunkedWindows:
+    """Validation windows in chunks. Each pass yields fresh chunks, so the whole set is never copied into one batch."""
+
+    def __init__(self, data, size=8192):
+        self.data = data
+        self.size = size
+
+    def __iter__(self):
+        for start in range(0, len(self.data), self.size):
+            chunk = np.ascontiguousarray(self.data[start:start + self.size])
+            yield torch.from_numpy(chunk), torch.zeros(len(chunk))
+
+    def __len__(self):
+        return -(-len(self.data) // self.size)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--takes", type=Path, required=True)
@@ -87,6 +104,8 @@ def main():
     parser.add_argument("--variants", type=int, default=30, help="variations per take")
     args = parser.parse_args()
 
+    # Use every core the Mac reports (PyTorch's default can stay below that).
+    torch.set_num_threads(os.cpu_count() or 1)
     rng = random.Random(SEED)
     gen = np.random.default_rng(SEED)
     torch.manual_seed(SEED)
@@ -136,9 +155,8 @@ def main():
             return generator
 
     X_train = torch.utils.data.DataLoader(Stream(), batch_size=None, num_workers=0)
-    fp_val = np.array([val[i:i + 16] for i in range(0, val.shape[0] - 16, 1)])
-    X_val_fp = torch.utils.data.DataLoader(
-        torch.utils.data.TensorDataset(torch.from_numpy(fp_val), torch.zeros(len(fp_val))), batch_size=len(fp_val))
+    fp_val = windows(val)[: val.shape[0] - 16]  # the same windows as before, without a Python loop
+    X_val_fp = ChunkedWindows(fp_val)
     X = np.vstack((test_windows, val_windows[:20000])).astype(np.float32)
     y = np.hstack((np.ones(len(test_windows)), np.zeros(len(val_windows[:20000])))).astype(np.float32)
     X_val = torch.utils.data.DataLoader(torch.utils.data.TensorDataset(torch.from_numpy(X), torch.from_numpy(y)),
