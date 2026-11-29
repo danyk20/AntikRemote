@@ -8,6 +8,7 @@ Every value can be overridden with an environment variable:
   ANTIK_TOOLS_DIR    folder for the voice tools (default .antik-remote/tools in the project)
   ANTIK_TRANSCRIBE_CLI  path to transcribe-cli (overrides the lookup in transcribe_cli())
   ANTIK_LLM_PYTHON   Python of the Gemma service environment (overrides the lookup in llm_python())
+  ANTIK_BRAVE_WAIT   seconds to wait for Brave's remote-debugging port before failing (default 15, 0 disables)
 """
 
 import os
@@ -19,6 +20,12 @@ from antik_remote.paths import DATA_DIR
 def _port(name: str, default: int) -> int:
     raw = os.environ.get(name, "").strip()
     return int(raw) if raw else default
+
+
+def brave_wait_seconds() -> float:
+    """How long a Brave tune waits for remote debugging to come up (read on each call). 0 disables the wait."""
+    raw = os.environ.get("ANTIK_BRAVE_WAIT", "").strip()
+    return max(0.0, float(raw)) if raw else 15.0
 
 
 def url_for(port: int) -> str:

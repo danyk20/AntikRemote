@@ -63,6 +63,13 @@ curl -sS -X PUT "$API/v1/playback/channel" -H "Authorization: Bearer $ANTIK_TOKE
 curl -sS "$API/v1/status" -H "Authorization: Bearer $ANTIK_TOKEN"
 ```
 
+Check that the service is up. `GET /v1/health` needs no token and returns only the status and version:
+
+```sh
+curl -sS "$API/v1/health"
+# {"status":"ok","version":"1.0.0"}
+```
+
 Keep the service terminal open while watching. The player opens in its own browser window and may take a few seconds to start. If the channel requires a subscription, sign in through a supported managed browser session.
 
 ### Choose a browser
@@ -100,7 +107,7 @@ Use `open`, not the Brave binary from Terminal. A Terminal launch cannot unlock 
 curl -s http://127.0.0.1:9222/json/version
 ```
 
-Brave must stay started with this option while the app plays. The API reports "Brave is not running with remote control" when the port is closed. Turn off "Continue running background apps when Brave is closed" in Brave's System settings, so that quitting Brave really stops it.
+Brave must stay started with this option while the app plays. When Brave is started without remote control, the API waits up to `ANTIK_BRAVE_WAIT` seconds (default 15) for the port to open, which covers a restart where the API tunes before Brave has finished launching. If the port is still closed after that, the API reports "Brave is not running with remote control". Turn off "Continue running background apps when Brave is closed" in Brave's System settings, so that quitting Brave really stops it.
 
 Leave the port on localhost. Any program on the computer can control a Brave that has it open.
 
@@ -434,6 +441,7 @@ Configuration (set in the environment before starting a service; see `src/antik_
 | `ANTIK_API_PORT` | `8787` | API port, also used by the voice service |
 | `ANTIK_LLM_PORT` | `8790` | Gemma command service port |
 | `ANTIK_BRAVE_PORT` | `9222` | Brave remote-debugging port |
+| `ANTIK_BRAVE_WAIT` | `15` | Seconds a Brave tune waits for the remote-debugging port. `0` disables the wait |
 | `ANTIK_TOOLS_DIR` | `.antik-remote/tools` | Folder for transcribe.cpp and the Gemma environment |
 | `ANTIK_TRANSCRIBE_CLI` | `<tools>/transcribe.cpp/build/bin/transcribe-cli`, else the legacy build | Path to transcribe-cli |
 | `ANTIK_LLM_PYTHON` | `<tools>/llm-venv/bin/python`, else `~/llm-venv/bin/python` | Python of the Gemma service |

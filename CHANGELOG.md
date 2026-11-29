@@ -17,12 +17,18 @@ First stable release. Runs on macOS 12 or newer, on Intel and Apple Silicon.
 - Metal acceleration for the speech model on Apple Silicon. Intel Macs run voice control on the CPU.
 - `version` field in the `/v1/status` response (additive).
 - Continuous integration on macOS for Intel and Apple Silicon, running `ruff` and `pytest`.
+- Unauthenticated `GET /v1/health` endpoint for monitoring. It returns only `status` and `version`.
 
 ### Changed
 
 - The per-installation API token is owner-only (file mode 0600).
 - The API prints a warning when it is bound to a non-loopback address (LAN exposure).
 - Dependencies are pinned in `uv.lock`; install with `uv sync --locked`.
+- A Brave tune waits up to `ANTIK_BRAVE_WAIT` seconds (default 15, `0` disables) for Brave's remote-debugging port before reporting that Brave is not running with remote control.
+
+### Fixed
+
+- After a restart, a first tune could fail because the API ran before Brave opened its remote-debugging port. The wait above covers this case.
 
 ### Security
 
@@ -32,4 +38,3 @@ First stable release. Runs on macOS 12 or newer, on Intel and Apple Silicon.
 ## Planned
 
 - English voice commands, selected with `ANTIK_LANG`. Voice control currently understands Slovak commands only.
-- An unauthenticated health endpoint for monitoring. The API has no health endpoint yet; `/v1/status` requires the token.

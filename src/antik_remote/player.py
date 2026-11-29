@@ -20,7 +20,7 @@ from antik_remote.browser_choice import (
     launch_options,
 )
 from antik_remote.catalog import Channel
-from antik_remote.config import url_for
+from antik_remote.config import brave_wait_seconds, url_for
 from antik_remote.keep_awake import KeepAwake
 from antik_remote.native_browser import PLAY_BUTTON, NativeTab, start_driver
 from antik_remote.safari_browser import SafariTab
@@ -129,6 +129,16 @@ OBSERVE = """async () => {
 }"""
 
 
+async def wait_for_brave_debug(poll_seconds: float = 0.5) -> None:
+    """Wait for Brave's remote-debugging port, e.g. right after a restart, up to ANTIK_BRAVE_WAIT seconds."""
+    deadline = time.monotonic() + brave_wait_seconds()
+    while not brave_debug_ready():
+        if time.monotonic() >= deadline:
+            raise BrowserSetupError(
+                "Brave is not running with remote control. Quit Brave, then start it with: " + BRAVE_START_COMMAND)
+        await asyncio.sleep(poll_seconds)
+
+
 class Player:
     def __init__(self, profile: Path, *, browser: str, headless=False):
         self.profile = profile
@@ -159,9 +169,7 @@ class Player:
             # Reuse the player tab we already have, so a channel change happens in the same window.
             return self.page
         if self.browser == "brave" and self.context is None:
-            if not brave_debug_ready():
-                raise BrowserSetupError(
-                    "Brave is not running with remote control. Quit Brave, then start it with: " + BRAVE_START_COMMAND)
+            await wait_for_brave_debug()
             attached = await self.runtime.chromium.connect_over_cdp(url_for(BRAVE_DEBUG_PORT))
             self.attached = True
             self.context = attached.contexts[0] if attached.contexts else await attached.new_context()

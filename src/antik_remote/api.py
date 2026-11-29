@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Annotated
 
 import uvicorn
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -203,14 +203,20 @@ def create_app(directory: Path = DATA, browser: str | None = None) -> FastAPI:
         if not secrets.compare_digest(token.encode(), app.state.token.encode()):
             raise HTTPException(401, "Invalid bearer token", headers={"WWW-Authenticate": "Bearer"})
 
-    app = FastAPI(title="ANTIK Remote", lifespan=lifespan, dependencies=[Depends(authorize)])
+    app = FastAPI(title="ANTIK Remote", lifespan=lifespan)
+    # Every route on this router needs the bearer token. /v1/health is registered on the app and stays open.
+    protected = APIRouter(dependencies=[Depends(authorize)])
 
-    @app.get("/v1/browser")
+    @app.get("/v1/health")
+    def health():
+        return {"status": "ok", "version": __version__}
+
+    @protected.get("/v1/browser")
     async def get_browser():
         async with lock:
             return selection(await resolve(choice))
 
-    @app.put("/v1/browser")
+    @protected.put("/v1/browser")
     async def set_browser(request: SelectBrowser):
         nonlocal choice
         async with lock:
@@ -219,11 +225,11 @@ def create_app(directory: Path = DATA, browser: str | None = None) -> FastAPI:
             choice = request.browser
             return selection(resolved)
 
-    @app.get("/v1/channels", response_model=list[Channel])
+    @protected.get("/v1/channels", response_model=list[Channel])
     async def channels(q: Annotated[str, Query(max_length=150)] = ""):
         return search(load_channels(), q)
 
-    @app.get("/v1/schedule")
+    @protected.get("/v1/schedule")
     async def schedule():
         """Upcoming programmes for the channel that is playing, as read from the channel page."""
         async with playback_lock():
@@ -236,7 +242,7 @@ def create_app(directory: Path = DATA, browser: str | None = None) -> FastAPI:
                 raise HTTPException(503, "Browser unavailable")
             return [{"time": time, "title": title} for time, title in items]
 
-    @app.get("/v1/audio-track")
+    @protected.get("/v1/audio-track")
     async def get_audio_track():
         """The channel's audio tracks and which one is selected."""
         async with playback_lock():
@@ -245,7 +251,7 @@ def create_app(directory: Path = DATA, browser: str | None = None) -> FastAPI:
                 return {}
             return await current.audio_tracks()
 
-    @app.put("/v1/audio-track")
+    @protected.put("/v1/audio-track")
     async def audio_track(request: dict):
         """Choose the channel's audio track: 'sk' (Slovak) or 'mul' (original)."""
         code = request.get("code")
@@ -257,7 +263,7 @@ def create_app(directory: Path = DATA, browser: str | None = None) -> FastAPI:
                 raise HTTPException(409, "The channel's audio track could not be changed.")
             return {"code": code, "tracks": await current.audio_tracks()}
 
-    @app.get("/v1/status", response_model=PlaybackStatus)
+    @protected.get("/v1/status", response_model=PlaybackStatus)
     async def status():
         async with playback_lock():
             current = await ensure_player()
@@ -266,7 +272,7 @@ def create_app(directory: Path = DATA, browser: str | None = None) -> FastAPI:
                 observed = Status(state="idle")
             return PlaybackStatus(**observed.model_dump(), timer=timer.status())
 
-    @app.put("/v1/timer", response_model=TimerStatus)
+    @protected.put("/v1/timer", response_model=TimerStatus)
     async def set_timer(request: SetTimer):
         async with playback_lock():
             try:
@@ -276,12 +282,12 @@ def create_app(directory: Path = DATA, browser: str | None = None) -> FastAPI:
             timer.set_deadline(deadline)
             return timer.status()
 
-    @app.delete("/v1/timer", status_code=204)
+    @protected.delete("/v1/timer", status_code=204)
     async def cancel_timer():
         async with playback_lock():
             timer.set_deadline(None)
 
-    @app.put("/v1/fullscreen", response_model=Status, responses={
+    @protected.put("/v1/fullscreen", response_model=Status, responses={
         409: {"description": "Fullscreen unavailable"}, 503: {"description": "Browser unavailable"},
     })
     async def fullscreen(request: SetFullscreen):
@@ -296,7 +302,7 @@ def create_app(directory: Path = DATA, browser: str | None = None) -> FastAPI:
             except BROWSER_ERRORS as exc:
                 raise HTTPException(503, "Browser unavailable during fullscreen adjustment.") from exc
 
-    @app.patch("/v1/audio", response_model=AudioState, responses={
+    @protected.patch("/v1/audio", response_model=AudioState, responses={
         409: {"description": "No active channel player"}, 503: {"description": "Browser unavailable"},
     })
     async def change_audio(request: SetVolume | AdjustVolume | SetMuted):
@@ -311,7 +317,7 @@ def create_app(directory: Path = DATA, browser: str | None = None) -> FastAPI:
                     return audio
             raise HTTPException(409, "Tune to a channel with a visible player first.")
 
-    @app.put("/v1/playback/channel", response_model=Status, responses={
+    @protected.put("/v1/playback/channel", response_model=Status, responses={
         404: {"description": "Unknown channel ID"}, 409: {"description": "Playback blocked"},
         503: {"description": "Browser unavailable"}, 504: {"description": "Playback unconfirmed"},
     })
@@ -363,6 +369,7 @@ def create_app(directory: Path = DATA, browser: str | None = None) -> FastAPI:
             raise HTTPException(code, detail=observed.model_dump())
         return observed
 
+    app.include_router(protected)
     return app
 
 
