@@ -13,9 +13,19 @@ from antik_remote.voice.intents import Intent, resolve_channel
 Send = Callable[[str, str, dict | None], Awaitable[dict | None]]
 
 
-async def run(intent: Intent, send: Send, channels: dict) -> str:
+async def run(intent: Intent, send: Send, channels: dict, screen=None) -> str:
     """Execute the intent and return a short Slovak result for the log or speech."""
     name, args = intent.name, intent.args
+    if name in ("screen_off", "screen_off_timer", "cancel_screen_timer"):
+        if screen is None:
+            return "Obrazovku sa nepodarilo ovládať."
+        if name == "screen_off":
+            return "Vypínam obrazovku." if screen.off_now() else "Obrazovku sa nepodarilo vypnúť."
+        if name == "cancel_screen_timer":
+            screen.cancel()
+            return "Časovač obrazovky zrušený."
+        screen.off_in(args["minutes"])
+        return f"Obrazovka sa vypne o {int(args['minutes'])} minút."
     if name == "play":
         resolution = resolve_channel(args["channel"], channels)
         if resolution.status == "none":

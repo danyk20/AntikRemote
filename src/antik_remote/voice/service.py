@@ -27,6 +27,7 @@ from antik_remote.voice import audio as audio_io
 from antik_remote.voice import logs
 from antik_remote.voice.dialog import Dialog
 from antik_remote.voice.executor import run as run_command
+from antik_remote.voice.screen import Screen
 from antik_remote.voice.intents import parse
 from antik_remote.voice.listener import FRAME_SECONDS, Listener, ListenerConfig
 from antik_remote.voice.llm_backend import RemoteBackend
@@ -161,6 +162,7 @@ def main(argv=None):
     stt = CanaryCli(binary=args.canary_cli, model=speech)
     dialog = Dialog(model=None if args.no_llm else RemoteBackend(args.llm_url))
     channels = load_channels()
+    screen = Screen()
 
     async def send_api(method, path, body):
         async with make_client(args.api) as client:
@@ -190,7 +192,7 @@ def main(argv=None):
         feedback["speech"] = {"unknown": RETRY_SPEECH, "ask": outcome.speech}.get(outcome.kind)
         if outcome.kind == "execute" and outcome.intent is not None:
             try:
-                result = asyncio.run(run_command(outcome.intent, send_api, channels))
+                result = asyncio.run(run_command(outcome.intent, send_api, channels, screen))
                 log.info("executed %s %s -> %s", outcome.intent.name, outcome.intent.args, result)
                 feedback["value"], feedback["speech"] = "ok", result
             except Exception as error:  # a failed command must not stop the listener

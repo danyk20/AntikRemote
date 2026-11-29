@@ -56,6 +56,27 @@ class ExecutorTests(unittest.TestCase):
     def test_volume_change_sends_delta(self):
         self.assertEqual(self.go(Intent("change_volume", {"delta": -10}))[1][-1], ("PATCH", "/v1/audio", {"delta": -10}))
 
+    def test_screen_off_uses_screen_controller_not_api(self):
+        class FakeScreen:
+            def __init__(self):
+                self.calls = []
+            def off_now(self):
+                self.calls.append("now")
+                return True
+            def off_in(self, minutes):
+                self.calls.append(("in", minutes))
+            def cancel(self):
+                self.calls.append("cancel")
+
+        screen = FakeScreen()
+        send = FakeSend()
+        asyncio.run(run(Intent("screen_off"), send, self.channels, screen))
+        asyncio.run(run(Intent("screen_off_timer", {"minutes": 10.0}), send, self.channels, screen))
+        asyncio.run(run(Intent("cancel_screen_timer"), send, self.channels, screen))
+        self.assertEqual(screen.calls, ["now", ("in", 10.0), "cancel"])
+        self.assertEqual(send.calls, [])
+        self.assertIn("nepodarilo", asyncio.run(run(Intent("screen_off"), send, self.channels, None)))
+
     def test_fullscreen_and_timer_routes(self):
         self.assertEqual(self.go(Intent("set_fullscreen", {"enabled": True}))[1], [("PUT", "/v1/fullscreen", {"enabled": True})])
         self.assertEqual(self.go(Intent("set_timer", {"minutes": 15.0}))[1], [("PUT", "/v1/timer", {"minutes": 15.0})])

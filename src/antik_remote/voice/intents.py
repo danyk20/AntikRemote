@@ -33,7 +33,9 @@ GROUPS: dict[str, set[str]] = {
     # "pridaj zvuk" (add sound): unmute if the sound is off, otherwise raise the volume.
     "add": {"pridaj", "predaj", "prejdaj"},
     "off": {"vypni", "vypnut", "off", "koniec", "ukonci", "ukoncit", "exit"},
-    "fullscreen": {"obrazovk", "fullscreen", "full", "screen", "celu", "cela"},
+    "fullscreen": {"fullscreen", "full", "celu", "cela", "plnu", "plna", "plny"},
+    # "obrazovka" alone means the screen itself: "vypni obrazovku" turns the display off.
+    "display": {"obrazovk", "screen", "displej", "display", "monitor"},
     "timer": {"casovac", "minut", "minuty", "minute", "minutes", "min", "sleep", "spanok"},
     "cancel": {"zrus", "zrusit", "cancel"},
     "status": {"bezi", "status", "playing"},
@@ -107,6 +109,16 @@ def parse(text: str) -> Intent:
         if not found and _number(token) is None and token not in FILLER and token not in GLUE
     ]
     if not has("play") and len(unfamiliar) > MAX_UNFAMILIAR_WORDS:
+        return Intent("unknown", {"text": text})
+
+    # Screen off must come before the sleep timer and fullscreen checks, which also match "minút" and "obrazovk".
+    if has("cancel") and has("display") and has("timer") and not numbers:
+        return Intent("cancel_screen_timer")
+    if has("display") and has("off") and not has("fullscreen"):
+        if numbers and numbers[0][1] > 0:
+            return Intent("screen_off_timer", {"minutes": float(numbers[0][1])})
+        if not numbers:
+            return Intent("screen_off")
         return Intent("unknown", {"text": text})
 
     if has("cancel") and has("timer") and not numbers:
