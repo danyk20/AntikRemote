@@ -150,9 +150,11 @@ def main():
 
     best = best.to("cpu").eval()
     args.out.parent.mkdir(parents=True, exist_ok=True)
+    # Older PyTorch (Intel Macs) has no `dynamo` option; newer versions need the legacy exporter for a single .onnx file.
+    export_options = {"dynamo": False} if int(torch.__version__.split(".")[1]) >= 5 else {}
     torch.onnx.export(best, torch.rand(1, *SHAPE), str(args.out), opset_version=13, input_names=["x"],
                       output_names=["score"], dynamic_axes={"x": {0: "batch"}, "score": {0: "batch"}},
-                      external_data=False, dynamo=False)
+                      **export_options)
     print(f"exported {args.out}", flush=True)
 
     import onnxruntime as ort

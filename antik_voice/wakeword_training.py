@@ -9,6 +9,7 @@ to redo one (`--redo N`). Training always uses every valid take in that folder.
 """
 
 import argparse
+import os
 import json
 import sys
 import time
@@ -184,7 +185,10 @@ def train(folder: Path = TAKES_DIR, steps: int = 6000) -> int:
             return 2
     import subprocess
 
-    command = ["uv", "run", "--locked", "--extra", "train", "python", str(TRAINER),
+    # ANTIK_TRAIN_PYTHON selects a training environment built separately, for example on Intel Macs.
+    python = os.environ.get("ANTIK_TRAIN_PYTHON")
+    runner = [python] if python else ["uv", "run", "--locked", "--extra", "train", "python"]
+    command = [*runner, str(TRAINER),
                "--takes", str(folder), "--features", str(FEATURES), "--out", str(MODEL_OUT), "--steps", str(steps)]
     started = time.time()
     result = subprocess.run(command, cwd=ROOT, check=False)

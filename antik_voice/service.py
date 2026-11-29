@@ -80,10 +80,12 @@ def preflight(wakeword: Path, speech: Path, canary_cli: str, api: str) -> list[s
 def api_reachable(api: str) -> bool:
     import httpx
 
+    from antik_client import token
+
     try:
-        httpx.get(f"{api}/v1/status", timeout=3)
-        return True
-    except httpx.HTTPError:
+        response = httpx.get(f"{api}/v1/status", headers={"Authorization": f"Bearer {token()}"}, timeout=3)
+        return response.is_success
+    except (httpx.HTTPError, RuntimeError):
         return False
 
 
