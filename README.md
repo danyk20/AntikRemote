@@ -94,7 +94,7 @@ After cloning the repository, run this once from the project folder. It checks t
 scripts/install.sh
 ```
 
-The install script downloads the Slovak speech model (about 3.9 GB) from Hugging Face and checks it against its SHA-256 checksum. The wake-word model (`wakeword/antik_v2.onnx`) is not published yet. Copy it from a working install into `.antik-remote/models/wakeword/` (with its `.onnx.data` file). Until it is there, the API and Brave still start at login, and the voice service waits and retries every 5 minutes. Run `scripts/install.sh` again after copying it, or start it by hand with `uv run --locked python -m antik_voice.start`.
+The install script downloads the Slovak speech model (about 3.9 GB) from Hugging Face and checks it against its SHA-256 checksum. The wake-word model (`wakeword/antik_v2.onnx`) is not published. Each user trains it from their own voice: the install script offers to do this (see [Train your own wake word](#train-your-own-wake-word)). Until the model is there, the API and Brave still start at login, and the voice service waits and retries every 5 minutes. Run `scripts/install.sh` again after training, or start the voice service by hand with `uv run --locked python -m antik_voice.start`.
 
 ### Set up
 
@@ -122,9 +122,9 @@ The models are downloaded into `.antik-remote/models/` on first start. Each file
 | `canary-1b-v2-sk-F32.gguf` | Slovak speech (default) | [danyk20/antik-canary-sk-gguf](https://huggingface.co/danyk20/antik-canary-sk-gguf) |
 | `canary-1b-v2-F16.gguf` | Multilingual speech, better for English | [handy-computer/canary-1b-v2-gguf](https://huggingface.co/handy-computer/canary-1b-v2-gguf) |
 | `gemma-4-E4B-it-UD-Q2_K_XL.gguf` | Command model for free-form requests | [unsloth/gemma-4-E4B-it-GGUF](https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF) |
-| `wakeword/antik_v2.onnx` (+ `.data`) | Wake word "Antik" | Not yet published. Copy from a working install. |
+| `wakeword/antik_v2.onnx` (+ `.data`) | Wake word "Antik" | Trained locally from your own takes. See [Train your own wake word](#train-your-own-wake-word). |
 
-The wake-word model has no public download yet. Until it is in place, the voice service reports it as missing at start. To check the setup without listening:
+The wake-word model has no public download. Train it locally (see below). Until it is in place, the voice service reports it as missing at start. To check the setup without listening:
 
 ```sh
 uv run --locked python -m antik_voice --check
@@ -228,7 +228,7 @@ ANTIK Remote is licensed under the MIT License. See [LICENSE](LICENSE).
 - Canary 1B v2 (NVIDIA) and the Slovak fine-tune by KInIT are licensed under CC-BY-4.0.
 - Gemma 4 E4B (GGUF by Unsloth) is listed as Apache-2.0 on its Hugging Face page.
 - The other components and their licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-- The wake-word model and the Slovak speech model are trained for this project and are not yet published.
+- The Slovak speech model is published on Hugging Face (see the model table). The wake-word model is trained locally on each user's own recordings and is not distributed.
 
 ## Connect from another computer
 
