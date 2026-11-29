@@ -8,6 +8,8 @@ dependencies = [
     "httpx>=0.27",
     "mcp>=2,<3",
     "numpy>=2.4.6",
+    "onnxruntime==1.19.2",
+    "openwakeword==0.6.0",
     "playwright==1.48.0",
     "selenium>=4.54.0",
     "sounddevice>=0.5.6",

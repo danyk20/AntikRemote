@@ -23,6 +23,7 @@ from antik_voice.executor import run as run_command
 from antik_voice.intents import parse
 from antik_voice.llm_backend import RemoteBackend
 from antik_voice.listener import FRAME_SECONDS, Listener, ListenerConfig
+from antik_voice.models import resolve_speech_model, resolve_wakeword_model
 from antik_voice.stt import CanaryCli
 from antik_voice.tv import SystemMute
 from antik_voice.wakeword import OpenWakeWordDetector
@@ -83,7 +84,7 @@ def play_chime(sound=CHIME):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model", type=Path, required=True)
+    parser.add_argument("--model", type=Path, default=None, help="wake-word model; default: the installed antik_v2.onnx")
     parser.add_argument("--threshold", type=float, default=0.35)
     parser.add_argument("--device", default=None)
     parser.add_argument("--no-mute", action="store_true", help="do not mute the TV while listening")
@@ -93,9 +94,15 @@ def main():
     parser.add_argument("--no-chime", action="store_true", help="do not play a sound when Antik is heard")
     parser.add_argument("--no-llm", action="store_true", help="do not use the Gemma command model")
     parser.add_argument("--canary-cli", default=str(Path.home() / "Documents/Projects/transcribe.cpp/build/bin/transcribe-cli"))
-    parser.add_argument("--canary-model", type=Path, default=Path(os.environ.get("ANTIK_SPEECH_MODEL", ".antik-remote/models/canary-1b-v2-sk-F32.gguf")))
+    parser.add_argument("--canary-model", type=Path, default=None,
+                        help="speech model; default: ANTIK_SPEECH_MODEL, else the Slovak model, else the English-tuned one")
     args = parser.parse_args()
 
+    if args.model is None:
+        args.model = resolve_wakeword_model()
+    if args.canary_model is None:
+        env = os.environ.get("ANTIK_SPEECH_MODEL")
+        args.canary_model = Path(env) if env else resolve_speech_model()
     stt = CanaryCli(binary=args.canary_cli, model=args.canary_model)
     log(f"speech: Canary 1B v2 (F16) via {args.canary_cli}")
     dialog = Dialog(model=None if args.no_llm else RemoteBackend(args.llm_url))

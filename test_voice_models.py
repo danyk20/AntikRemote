@@ -25,5 +25,42 @@ class ManifestTests(unittest.TestCase):
             self.assertEqual(models.install(model, Path(tmp)), "present")
 
 
+class SpeechModelChoiceTests(unittest.TestCase):
+    def test_prefers_slovak_then_english(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            (directory / "canary-1b-v2-F16.gguf").write_bytes(b"e")
+            self.assertEqual(models.resolve_speech_model(directory).name, "canary-1b-v2-F16.gguf")
+            (directory / "canary-1b-v2-sk-F32.gguf").write_bytes(b"s")
+            self.assertEqual(models.resolve_speech_model(directory).name, "canary-1b-v2-sk-F32.gguf")
+
+    def test_missing_everything_says_what_to_install(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(FileNotFoundError):
+                models.resolve_speech_model(Path(tmp))
+
+
+class WakewordManifestTests(unittest.TestCase):
+    def test_wakeword_files_are_in_manifest_with_their_data_file(self):
+        names = [m.name for m in models.MANIFEST]
+        self.assertIn("wakeword/antik_v2.onnx", names)
+        self.assertIn("wakeword/antik_v2.onnx.data", names)
+
+    def test_resolver_finds_installed_wakeword_in_subfolder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "wakeword"
+            folder.mkdir()
+            (folder / "antik_v2.onnx").write_bytes(b"w")
+            self.assertEqual(models.resolve_wakeword_model(Path(tmp)), Path(tmp) / "wakeword/antik_v2.onnx")
+
+
+class SetupOnceTests(unittest.TestCase):
+    def test_skips_when_already_done(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mark = Path(tmp) / "done"
+            mark.write_text("x")
+            self.assertEqual(models.run_setup_once(script=Path("/nonexistent.sh"), mark=mark, log=Path(tmp) / "log"), "present")
+
+
 if __name__ == "__main__":
     unittest.main()
