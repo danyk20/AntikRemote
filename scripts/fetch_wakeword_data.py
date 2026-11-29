@@ -5,10 +5,11 @@ These are public data (about 3.2 GB in total), plus two small feature models. Ru
 import os
 import time
 import urllib.request
-from pathlib import Path
 
-FEATURES = Path(".antik-remote/wakeword/features")
-MODELS_DIR = Path(".antik-remote/wakeword/models")
+from antik_remote.paths import DATA_DIR
+
+FEATURES = DATA_DIR / "wakeword/features"
+MODELS_DIR = DATA_DIR / "wakeword/models"
 RELEASE = "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/"
 MODELS = ["melspectrogram.onnx", "embedding_model.onnx"]  # feature models the trainer needs
 ROWS = 1_000_000

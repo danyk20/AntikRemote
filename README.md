@@ -408,5 +408,5 @@ The tools are `list_channels`, `play_channel`, `get_status`, `set_volume`, `chan
 Run the unit tests with:
 
 ```sh
-uv run --locked python -m unittest -v test_mcp.py
+uv run --locked python -m unittest -v tests/test_mcp.py
 ```

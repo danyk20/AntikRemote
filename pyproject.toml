@@ -16,6 +16,20 @@ dependencies = [
     "uvicorn>=0.54.0",
 ]
 
+[project.scripts]
+antik-api = "antik_remote.api:main"
+antik-mcp = "antik_remote.mcp_server:main"
+antik-voice = "antik_remote.voice.__main__:main"
+antik-voice-start = "antik_remote.voice.start:main"
+antik-refresh-channels = "antik_remote.refresh_channels:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/antik_remote"]
+
 [project.optional-dependencies]
 # Only for training the wake word: `uv sync --extra train`.
 train = [
@@ -53,7 +67,8 @@ select = ["E", "F", "I", "B"]
 
 [tool.pytest.ini_options]
 python_files = ["test_*.py"]
-testpaths = ["."]
+testpaths = ["tests"]
+pythonpath = ["tools"]
 norecursedirs = [".venv", ".antik-remote", "scripts"]
 markers = ["hardware: needs mic/browser/network"]
 addopts = "-m 'not hardware'"
@@ -61,25 +76,25 @@ addopts = "-m 'not hardware'"
 # Existing code predates the lint config. These are narrow exemptions for
 # long lines and a few patterns that are intentional here; behavior is unchanged.
 [tool.ruff.lint.per-file-ignores]
-"antik_api.py" = ["B904"]
-"antik_voice/intents.py" = ["B905", "E501"]
-"bench_llm.py" = ["B905"]
-"player.py" = ["E501", "F841"]
+"src/antik_remote/api.py" = ["B904"]
+"src/antik_remote/voice/intents.py" = ["B905", "E501"]
+"tools/bench_llm.py" = ["B905"]
+"src/antik_remote/player.py" = ["E501", "F841"]
 "scripts/train_wakeword.py" = ["E402", "E501"]
 "scripts/fetch_wakeword_data.py" = ["E501"]
-"test_voice_executor.py" = ["E501", "E702", "F841"]
-"test_voice_intents.py" = ["E731"]
-"test_voice_listener.py" = ["E501"]
-"test_voice_models.py" = ["E501"]
-"antik_voice/dialog.py" = ["E501"]
-"antik_voice/executor.py" = ["E501"]
-"antik_voice/listener.py" = ["E501"]
-"antik_voice/models.py" = ["E501"]
-"antik_voice/start.py" = ["E501"]
-"antik_voice/stt.py" = ["E501"]
-"antik_voice/trial.py" = ["E501"]
-"antik_voice/tv.py" = ["E501"]
-"antik_voice/wakeword_training.py" = ["E501"]
-"bench_dialog.py" = ["E501"]
-"bench_stt.py" = ["E501"]
-"safari_browser.py" = ["E501"]
+"tests/test_voice_executor.py" = ["E501", "E702", "F841"]
+"tests/test_voice_intents.py" = ["E731"]
+"tests/test_voice_listener.py" = ["E501"]
+"tests/test_voice_models.py" = ["E501"]
+"src/antik_remote/voice/dialog.py" = ["E501"]
+"src/antik_remote/voice/executor.py" = ["E501"]
+"src/antik_remote/voice/listener.py" = ["E501"]
+"src/antik_remote/voice/models.py" = ["E501"]
+"src/antik_remote/voice/start.py" = ["E501"]
+"src/antik_remote/voice/stt.py" = ["E501"]
+"src/antik_remote/voice/trial.py" = ["E501"]
+"src/antik_remote/voice/tv.py" = ["E501"]
+"src/antik_remote/voice/wakeword_training.py" = ["E501"]
+"tools/bench_dialog.py" = ["E501"]
+"tools/bench_stt.py" = ["E501"]
+"src/antik_remote/safari_browser.py" = ["E501"]

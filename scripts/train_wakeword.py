@@ -39,6 +39,8 @@ from openwakeword.data import mmap_batch_generator
 from openwakeword.train import Model
 from openwakeword.utils import AudioFeatures
 
+from antik_remote.paths import DATA_DIR
+
 TOTAL = 32000  # 2 s at 16 kHz, 16 frames x 96 features
 SHAPE = (16, 96)
 HOLDOUT = 10
@@ -79,7 +81,7 @@ def windows(features):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--takes", type=Path, required=True)
-    parser.add_argument("--features", type=Path, default=Path(".antik-remote/wakeword/features"))
+    parser.add_argument("--features", type=Path, default=DATA_DIR / "wakeword/features")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--steps", type=int, default=6000)
     parser.add_argument("--variants", type=int, default=30, help="variations per take")
@@ -88,7 +90,7 @@ def main():
     rng = random.Random(SEED)
     gen = np.random.default_rng(SEED)
     torch.manual_seed(SEED)
-    models = Path(".antik-remote/wakeword/models")
+    models = DATA_DIR / "wakeword/models"
     F = AudioFeatures(melspec_model_path=str(models / "melspectrogram.onnx"),
                       embedding_model_path=str(models / "embedding_model.onnx"), device="cpu")
 

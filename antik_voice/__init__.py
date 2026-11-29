@@ -1,1 +1,1 @@
-"""Voice control for ANTIK Remote. See the voice plan for the phase breakdown."""
+"""Compatibility package: the voice code lives in antik_remote.voice."""
