@@ -1,24 +1,22 @@
 """TV sound as a reference signal for the voice service.
 
-The browser tap (player_tap.js) sends the TV's own audio over UDP on 127.0.0.1. This module decodes those packets
-to 16 kHz int16, keeps the newest few seconds in a buffer, and hands the voice service one frame at a time, so the
-TV can be removed from the microphone (echo cancellation) and compared with a wake word heard from the TV.
-Nothing here needs the TV: if no packets arrive, `active()` is False and the service runs as before.
+The Mac plays the TV through a Multi-Output Device that includes BlackHole (a virtual audio device), so BlackHole's
+input carries exactly what the speakers play: the TV, and the service's own chimes and speech. This module reads that
+input, converts it to 16 kHz mono int16, keeps the newest few seconds in a buffer, and hands the voice service one
+frame at a time, so the TV can be removed from the microphone (echo cancellation) and compared with a wake word heard
+from the TV. The TV stream itself is DRM-protected, so the browser cannot hand its sound over; the loopback can.
+If no BlackHole device exists, `LoopbackReceiver.start()` logs why and the service runs as before.
 """
 
 import logging
-import socket
-import struct
 import threading
 import time
 
 import numpy as np
 
-from antik_remote.config import TAP_PORT
-
 LOG = logging.getLogger(__name__)
 RATE = 16_000
-HEADER = struct.Struct("<I")  # sample rate of the packet, little-endian
+LOOPBACK_NAME = "BlackHole"  # default: the first input device whose name contains this
 
 
 class Resampler:
@@ -55,23 +53,6 @@ class Resampler:
         self._prev = filtered[-1]
         self._next = (positions[-1] + self._step - x.size) if count > 0 else self._next - x.size
         return np.clip(np.round(out), -32768, 32767).astype(np.int16)
-
-
-def split_packet(data: bytes) -> tuple[int, np.ndarray]:
-    """uint32 LE rate + int16 mono -> (rate, samples). Rate 0 and no samples for a broken packet."""
-    if len(data) < HEADER.size:
-        return 0, np.zeros(0, dtype=np.int16)
-    (rate,) = HEADER.unpack_from(data)
-    samples = np.frombuffer(data[HEADER.size:HEADER.size + (len(data) - HEADER.size) // 2 * 2], dtype="<i2")
-    return rate, samples
-
-
-def decode_packet(data: bytes) -> np.ndarray:
-    """One packet on its own -> int16 at 16 kHz. The receiver uses a Resampler that keeps state across packets."""
-    rate, samples = split_packet(data)
-    if rate == 0 or samples.size == 0:
-        return np.zeros(0, dtype=np.int16)
-    return Resampler(rate).process(samples)
 
 
 class ReferenceBuffer:
@@ -118,55 +99,66 @@ class ReferenceBuffer:
             return int(self._data.size)
 
 
-class ReferenceReceiver:
-    """Daemon thread: listens on UDP 127.0.0.1:port, decodes each packet and pushes it into the buffer."""
+def find_loopback_device(name: str = LOOPBACK_NAME, devices=None):
+    """Index of the first input device whose name contains `name` (case-insensitive), or None."""
+    if devices is None:
+        import sounddevice as sd
 
-    def __init__(self, buffer: ReferenceBuffer, port: int = TAP_PORT):
+        devices = sd.query_devices()
+    for index, device in enumerate(devices):
+        if name.lower() in device["name"].lower() and device["max_input_channels"] > 0:
+            return index
+    return None
+
+
+class LoopbackReceiver:
+    """Reads the loopback device (BlackHole) and pushes 16 kHz mono into the buffer.
+
+    The device is opened at its own sample rate, so the Multi-Output Device's rate is never changed."""
+
+    def __init__(self, buffer: ReferenceBuffer, device: str | int | None = None):
         self.buffer = buffer
-        self.port = port
+        self.device = device
         self.packets = 0
-        self._sock = None
-        self._thread = None
-        self._stop = threading.Event()
+        self.name = None
+        self._stream = None
         self._resampler = None
 
-    def start(self) -> "ReferenceReceiver":
+    def start(self) -> "LoopbackReceiver":
         try:
-            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-            sock.bind(("127.0.0.1", self.port))
-        except OSError as error:
-            LOG.warning("TV reference not available on port %s: %s", self.port, error)
-            return self
-        self.port = sock.getsockname()[1]
-        sock.settimeout(0.5)
-        self._sock = sock
-        self._thread = threading.Thread(target=self._run, name="tv-reference", daemon=True)
-        self._thread.start()
+            import sounddevice as sd
+
+            index = self.device if isinstance(self.device, int) else find_loopback_device(self.device or LOOPBACK_NAME)
+            if index is None:
+                LOG.warning("TV reference off: no %s input device (install BlackHole 2ch)",
+                            self.device or LOOPBACK_NAME)
+                return self
+            info = sd.query_devices(index)
+            rate = int(info["default_samplerate"])
+            channels = min(2, int(info["max_input_channels"]))
+            self._resampler = Resampler(rate)
+            self._stream = sd.InputStream(device=index, samplerate=rate, channels=channels, dtype="int16",
+                                          blocksize=rate // 20, callback=self._callback)
+            self._stream.start()
+            self.name = info["name"]
+            LOG.info("TV reference from %s (%d Hz, %d ch)", self.name, rate, channels)
+        except Exception as error:  # no device, or it cannot be opened: run without the reference
+            LOG.warning("TV reference off: %s", error)
+            self._stream = None
         return self
 
-    def _run(self) -> None:
-        while not self._stop.is_set():
-            try:
-                data, _ = self._sock.recvfrom(65535)
-            except socket.timeout:
-                continue
-            except OSError:
-                return
-            rate, raw = split_packet(data)
-            if rate == 0 or raw.size == 0:
-                continue
-            if self._resampler is None or self._resampler.rate_in != rate:
-                self._resampler = Resampler(rate)
-            samples = self._resampler.process(raw)
-            if samples.size:
-                self.packets += 1
-                self.buffer.push(samples)
+    def _callback(self, indata, frames, time_info, status) -> None:
+        mono = indata.astype(np.int32).mean(axis=1) if indata.ndim > 1 else indata
+        self.packets += 1
+        self.buffer.push(self._resampler.process(mono))
+
+    def running(self) -> bool:
+        return self._stream is not None
 
     def stop(self) -> None:
-        self._stop.set()
-        if self._thread:
-            self._thread.join(timeout=2)
-        if self._sock:
-            self._sock.close()
-        self._sock = None
-        self._thread = None
+        if self._stream is not None:
+            try:
+                self._stream.stop()
+                self._stream.close()
+            finally:
+                self._stream = None

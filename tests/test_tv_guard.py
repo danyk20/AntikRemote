@@ -75,11 +75,11 @@ class ServiceFlagsTests(unittest.TestCase):
         from antik_remote.voice.service import build_parser
 
         args = build_parser().parse_args([])
-        self.assertFalse(args.no_tv_tap)
+        self.assertFalse(args.no_tv_reference)
         self.assertFalse(args.no_aec)
         self.assertFalse(args.no_tv_guard)
         self.assertEqual(args.tv_guard_threshold, 0.3)
-        self.assertEqual(args.tap_port, 8791)
+        self.assertIsNone(args.tv_device)
 
 
 if __name__ == "__main__":

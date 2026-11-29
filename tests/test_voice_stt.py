@@ -1,4 +1,3 @@
-import os
 import stat
 import sys
 import tempfile
@@ -6,7 +5,7 @@ import textwrap
 import unittest
 from pathlib import Path
 
-from antik_remote.voice.stt import CanaryServer, TranscriptionError
+from antik_remote.voice.stt import CanaryServer
 
 # A stand-in for transcribe-server: prints READY, then one answer per request line.
 FAKE_SERVER = textwrap.dedent(f"""\

@@ -7,7 +7,7 @@ import pytest
 import antik_remote.config as config
 from antik_remote.api import api_token
 
-ENV_NAMES = ("ANTIK_API_PORT", "ANTIK_LLM_PORT", "ANTIK_BRAVE_PORT", "ANTIK_TV_TAP_PORT", "ANTIK_TOOLS_DIR",
+ENV_NAMES = ("ANTIK_API_PORT", "ANTIK_LLM_PORT", "ANTIK_BRAVE_PORT", "ANTIK_TOOLS_DIR",
              "ANTIK_TRANSCRIBE_CLI", "ANTIK_LLM_PYTHON")
 
 
@@ -23,11 +23,6 @@ def fresh_config(monkeypatch):
     yield load
     monkeypatch.undo()
     importlib.reload(config)
-
-
-def test_tv_tap_port_defaults_and_overrides(fresh_config):
-    assert fresh_config().TAP_PORT == 8791
-    assert fresh_config(ANTIK_TV_TAP_PORT=9100).TAP_PORT == 9100
 
 
 def test_defaults_and_port_overrides(fresh_config):

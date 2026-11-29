@@ -21,7 +21,7 @@ import sounddevice as sd
 
 from antik_remote.catalog import load_channels
 from antik_remote.client import call, make_client
-from antik_remote.config import API_URL, LLM_URL, TAP_PORT, transcribe_cli, transcribe_server
+from antik_remote.config import API_URL, LLM_URL, transcribe_cli, transcribe_server
 from antik_remote.paths import DATA_DIR
 from antik_remote.voice import audio as audio_io
 from antik_remote.voice import logs
@@ -38,7 +38,7 @@ from antik_remote.voice.screen import Screen
 from antik_remote.voice.stt import CanaryCli, CanaryServer
 from antik_remote.voice.tv import SystemMute, TvAudio
 from antik_remote.voice.tv_guard import TvGuard
-from antik_remote.voice.tv_reference import ReferenceBuffer, ReferenceReceiver
+from antik_remote.voice.tv_reference import LoopbackReceiver, ReferenceBuffer
 from antik_remote.voice.wakeword import OpenWakeWordDetector
 
 RATE = 16000
@@ -146,11 +146,12 @@ def build_parser():
     parser.add_argument("--no-chime", action="store_true", help="do not play sounds")
     parser.add_argument("--keep-clips", action="store_true", help="keep recorded command clips in .antik-remote/clips")
     parser.add_argument("--log-file", type=Path, default=LOG_FILE)
-    parser.add_argument("--no-tv-tap", action="store_true", help="do not listen to the TV audio tap (no reference)")
+    parser.add_argument("--no-tv-reference", action="store_true",
+                        help="do not read the TV sound from BlackHole (no echo cancellation, no TV guard)")
     parser.add_argument("--no-aec", action="store_true", help="do not remove the TV sound from the microphone")
     parser.add_argument("--no-tv-guard", action="store_true", help="do not ignore wake words that the TV said")
     parser.add_argument("--tv-guard-threshold", type=float, default=0.3, help="score that counts as the TV saying it")
-    parser.add_argument("--tap-port", type=int, default=TAP_PORT, help="UDP port of the TV audio tap")
+    parser.add_argument("--tv-device", default=None, help="loopback input with the TV sound (default: BlackHole)")
     return parser
 
 
@@ -201,6 +202,8 @@ def main(argv=None):
     screen = Screen()
 
     async def send_api(method, path, body):
+        if method == "PATCH" and path == "/v1/audio" and player:
+            player.forget()  # the command sets the TV sound itself: do not restore the state saved before it
         async with make_client(args.api) as client:
             return await call(client, method, path, **({"json": body} if body is not None else {}))
 
@@ -242,16 +245,20 @@ def main(argv=None):
     def callback(indata, frames_count, time_info, status):
         frames.put(indata[:, 0].copy())
 
-    # TV reference: the browser tap sends the TV sound here. Without it the front end passes the mic through.
-    reference = None if args.no_tv_tap else ReferenceBuffer()
-    receiver = ReferenceReceiver(reference, port=args.tap_port).start() if reference else None
+    # TV reference: what the speakers play, read back from BlackHole. Without it the front end passes the mic through.
+    reference, receiver = None, None
+    if not args.no_tv_reference:
+        receiver = LoopbackReceiver(ReferenceBuffer(), device=args.tv_device).start()
+        reference = receiver.buffer if receiver.running() else None
+        if reference is None:
+            receiver = None
     canceller = make_canceller(reference is not None and not args.no_aec)
     guard = TvGuard(OpenWakeWordDetector(wakeword, threshold=args.tv_guard_threshold),
                     threshold=args.tv_guard_threshold) if reference and not args.no_tv_guard else None
     frontend = Frontend(FrontendConfig(aec=canceller is not None, guard=guard is not None,
                                        guard_threshold=args.tv_guard_threshold), canceller, guard)
     if reference:
-        log.info("TV tap on UDP port %d; echo cancellation %s; TV guard %s", args.tap_port,
+        log.info("TV reference from %s; echo cancellation %s; TV guard %s", receiver.name,
                  "on" if canceller else "off", "on" if guard else "off")
 
     detector = LoggingDetector(wakeword, threshold=args.threshold)
@@ -274,8 +281,8 @@ def main(argv=None):
     def on_wake():
         if not args.no_chime:
             play_chime()
-        if tv:
-            tv.mute_for_command()
+        if tv and not tv.mute_for_command() and player:
+            player.mute_for_command()  # no system mute (Multi-Output Device): mute the web TV instead
         drain()  # recording starts after the chime and mute, so drop what the mic heard meanwhile
 
     def on_done():
@@ -295,10 +302,9 @@ def main(argv=None):
             dialog.pending = None  # no yes or no was heard: drop the question
         if tv:
             tv.restore()
-        if awaiting["answer"]:
-            awaiting["answer"] = False
-            if player:
-                player.restore()  # the TV goes back to its previous sound state
+        awaiting["answer"] = False
+        if player:
+            player.restore()  # the web TV goes back to its previous sound state (no-op if it was not muted here)
         if not args.no_chime and feedback["value"] in ("ok", "retry"):
             play_chime(OK_CHIME if feedback["value"] == "ok" else RETRY_CHIME)
         if not args.no_speech and feedback["value"] in ("ok", "retry") and feedback["speech"]:
@@ -310,8 +316,8 @@ def main(argv=None):
                         on_wake=on_wake, on_done=on_done)
 
     log.info("listening (threshold %.2f); say 'Antik' then a command. Ctrl+C to stop.", args.threshold)
-    status_at, packets_at_status = time.monotonic(), 0
-    next_status = status_at + 5  # first status line soon after start, then once a minute
+    next_status = time.monotonic() + 5  # first status line soon after start, then once a minute
+    ref_power, ref_frames = 0.0, 0  # loudness of the TV reference since the last status line
     with sd.InputStream(samplerate=RATE, channels=1, dtype="int16", blocksize=FRAME,
                         device=args.device, callback=callback):
         try:
@@ -323,6 +329,9 @@ def main(argv=None):
                         ref = reference.read(FRAME)
                     else:
                         reference.read(reference.buffered())  # stale TV audio would be out of step: drop it
+                if ref is not None:
+                    ref_power += float(np.mean(ref.astype(np.float64) ** 2))
+                    ref_frames += 1
                 listener.feed(frontend.process(mic, ref))
                 if reference is not None and frontend.pending_shift is not None:
                     reference.shift(frontend.pending_shift)  # line the TV reference up with the microphone
@@ -336,15 +345,17 @@ def main(argv=None):
                         reference.read(reference.buffered())  # keep the TV reference in step with the microphone
                     log.debug("dropped %d frames recorded during transcription", dropped)
                 if receiver is not None and time.monotonic() >= next_status:
-                    now = time.monotonic()
-                    packets_per_second = (receiver.packets - packets_at_status) / max(1e-6, now - status_at)
-                    status_at, packets_at_status, next_status = now, receiver.packets, now + 60
-                    if reference.active():
-                        log.info("TV tap active: %.1f packets/s, buffered %d ms, delay %.0f ms, ERLE %.1f dB",
-                                 packets_per_second, reference.buffered() * 1000 // RATE,
-                                 frontend.delay_ms or 0, frontend.erle_db or 0)
+                    next_status = time.monotonic() + 60
+                    level = float(np.sqrt(ref_power / ref_frames)) if ref_frames else 0.0
+                    ref_power, ref_frames = 0.0, 0
+                    if not reference.active():
+                        log.info("TV reference: no audio from %s", receiver.name)
+                    elif level < 30:
+                        log.info("TV reference silent (level %.0f): if the TV is playing, set the Mac's sound output "
+                                 "to the Multi-Output Device that includes BlackHole", level)
                     else:
-                        log.info("TV tap not active: is the API running with Brave and a channel playing?")
+                        log.info("TV reference level %.0f, buffered %d ms, delay %.0f ms, ERLE %.1f dB", level,
+                                 reference.buffered() * 1000 // RATE, frontend.delay_ms or 0, frontend.erle_db or 0)
         except KeyboardInterrupt:
             log.info("stopped")
         finally:

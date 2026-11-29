@@ -28,6 +28,10 @@ class TvAudio:
         except (httpx.HTTPError, RuntimeError):
             self._restore_to = None  # could not mute: do nothing
 
+    def forget(self) -> None:
+        """A command changed the TV sound itself (mute, volume): keep its result instead of restoring."""
+        self._restore_to = None
+
     def restore(self) -> None:
         if self._restore_to is None:
             return
@@ -49,14 +53,19 @@ class SystemMute:
     def _muted(self) -> bool:
         return self._run("output muted of (get volume settings)").strip() == "true"
 
-    def mute_for_command(self) -> None:
+    def mute_for_command(self) -> bool:
+        """Mute the speakers. Returns True when they are muted afterwards. A Multi-Output Device (used to send the
+        TV to BlackHole) has no system mute, so this returns False there and the caller mutes the player instead."""
         try:
             was_muted = self._muted()
             if not was_muted:
                 self._run("set volume output muted true")
                 self._restore_to = False
+                return self._muted()
+            return True
         except (OSError, RuntimeError):
             self._restore_to = None
+            return False
 
     def mute_hold(self) -> None:
         """Mute and keep it muted until restore(), e.g. while waiting for a yes or no answer."""

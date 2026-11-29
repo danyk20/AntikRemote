@@ -8,7 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- Wake word with the TV on: the browser player taps the TV sound (`player_tap.js`, sent over UDP to `ANTIK_TV_TAP_PORT`, default 8791) and the voice service removes it from the microphone with echo cancellation (WebRTC AEC3, `livekit`), ignores wake words the TV itself said, and reports the tap status every minute. Switch the tap off with `ANTIK_TV_TAP=0`; the service flags are `--no-tv-tap`, `--no-aec`, `--no-tv-guard`, `--tv-guard-threshold` and `--tap-port`.
+- Wake word with the TV on: the voice service reads back what the speakers play from BlackHole (a Multi-Output Device with BlackHole 2ch; the web TV is DRM-protected, so the browser cannot hand its sound over), removes it from the microphone with echo cancellation (WebRTC AEC3, `livekit`), ignores wake words the TV itself said, and reports the TV sound level every minute. Service flags: `--no-tv-reference`, `--tv-device`, `--no-aec`, `--no-tv-guard`, `--tv-guard-threshold`.
+- Mute while listening falls back to muting the web TV when the Mac's output has no system mute (a Multi-Output Device). A command that changes the TV sound itself (mute, volume, 'vypni televizor') keeps its result.
 - Wake-word benchmark: `tools/record_wake_bench.py` records TV audio and prompted "Antik" sessions, `tools/bench_wakeword.py` scores configurations by detected prompts and false wakes per hour.
 - Training can use real recorded TV sound (`--tv-audio`, picked up automatically from `.antik-remote/wakeword/bench`): mixed into the variations at -5 to 10 dB, with room reverberation, and used as hard negatives.
 

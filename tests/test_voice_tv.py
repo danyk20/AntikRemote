@@ -4,7 +4,7 @@ import unittest
 import httpx
 
 import antik_remote.client as antik_client
-from antik_remote.voice.tv import TvAudio
+from antik_remote.voice.tv import SystemMute, TvAudio
 
 
 class TvAudioTests(unittest.TestCase):
@@ -44,11 +44,44 @@ class TvAudioTests(unittest.TestCase):
         tv.restore()
         self.assertEqual([c[0] for c in self.calls], ["GET"])
 
+    def test_forget_keeps_the_sound_a_command_set(self):
+        tv = TvAudio(client=self.client())
+        tv.mute_for_command()
+        tv.forget()  # e.g. the command was "vypni zvuk"
+        tv.restore()
+        self.assertTrue(self.muted_state)
+
     def test_unreachable_api_does_not_raise(self):
         self.broken = True
         tv = TvAudio(client=self.client())
         tv.mute_for_command()
         tv.restore()
+
+
+class SystemMuteTests(unittest.TestCase):
+    def fake(self, readback):
+        state = {"muted": "false", "sets": []}
+
+        def run(script):
+            if script.startswith("output muted"):
+                return state["muted"]
+            state["sets"].append(script)
+            state["muted"] = readback
+            return ""
+        return run, state
+
+    def test_reports_success_when_the_system_mutes(self):
+        run, state = self.fake("true")
+        self.assertTrue(SystemMute(run=run).mute_for_command())
+
+    def test_reports_failure_on_a_multi_output_device(self):
+        run, state = self.fake("missing value")  # macOS has no mute for a Multi-Output Device
+        self.assertFalse(SystemMute(run=run).mute_for_command())
+
+    def test_reports_failure_when_osascript_fails(self):
+        def run(script):
+            raise RuntimeError("no volume control")
+        self.assertFalse(SystemMute(run=run).mute_for_command())
 
 
 if __name__ == "__main__":

@@ -253,20 +253,31 @@ Intel Macs train too. They use a separate environment in `.antik-remote/train-ve
 
 ### Wake word with the TV on
 
-While the web TV plays, the TV sound is much louder in the microphone than the word "Antik". The player therefore
-copies the TV's own sound (the tap) to the voice service, which uses it in three ways:
+While the web TV plays, the TV sound is much louder in the microphone than the word "Antik". The voice service
+therefore reads back what the speakers play, from BlackHole (a virtual audio device), and uses it in three ways:
 
-- **Echo cancellation** removes the TV from the microphone signal (WebRTC AEC3, from the `livekit` package).
+- **Echo cancellation** removes the TV, and the service's own chimes and speech, from the microphone signal
+  (WebRTC AEC3, from the `livekit` package).
 - **TV guard** ignores a wake word when the TV itself said "Antik" at the same moment.
 - **Retraining** can mix real recorded TV sound into the training data (`--tv-audio`).
 
-The tap runs only while the API runs and a channel plays in Brave. Nothing changes without it: if no TV sound
-arrives, the service listens to the microphone as before. Flags for the service: `--no-tv-tap` (no reference),
-`--no-aec`, `--no-tv-guard`, `--tv-guard-threshold` (default 0.3) and `--tap-port` (default 8791, or
-`ANTIK_TV_TAP_PORT`). To switch the browser tap off without changing the service, start the API with
-`ANTIK_TV_TAP=0`.
+The web TV is DRM-protected, so the browser cannot hand its sound over; the loopback is the way to get it. One-time
+setup on the TV Mac:
 
-To measure a change, record a benchmark on the iMac with the voice service stopped (the API and Brave still run):
+1. Install [BlackHole 2ch](https://existential.audio/blackhole/) (needs an administrator).
+2. Open **Audio MIDI Setup**, click **+** → **Create Multi-Output Device**, and tick **Built-in Output** (or the
+   speakers or TV you use) and **BlackHole 2ch**. Set the speakers as the **Primary Device** and tick **Drift
+   Correction** for BlackHole.
+3. In **System Preferences → Sound → Output**, choose the **Multi-Output Device**.
+
+macOS has no volume or mute control for a Multi-Output Device, so the volume keys stop working: set the volume by
+voice or in the player. While a command is heard, the service then mutes the web TV instead of the whole Mac.
+
+Nothing changes without BlackHole: the service listens to the microphone as before. Its status line, once a minute,
+says whether the TV sound arrives. Flags for the service: `--no-tv-reference` (do not read BlackHole), `--tv-device`
+(another loopback input), `--no-aec`, `--no-tv-guard` and `--tv-guard-threshold` (default 0.3).
+
+To measure a change, record a benchmark on the iMac with the voice service stopped (Brave plays a channel with sound):
 
 ```sh
 uv run --locked python tools/record_wake_bench.py tv --minutes 60                 # the TV only, nobody says Antik

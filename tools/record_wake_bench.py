@@ -1,7 +1,8 @@
 """Record a wake-word benchmark session on the iMac: the microphone and the TV reference, side by side.
 
-Run it in Terminal on the iMac while the ANTIK API (with the TV tap) runs, Brave plays a channel, and the voice
-service is STOPPED (both use UDP port 8791 and the microphone). Two kinds of session:
+Run it in Terminal on the iMac while Brave plays a channel at normal volume, the Mac's sound output is the
+Multi-Output Device that includes BlackHole (so the TV sound can be read back), and the voice service is STOPPED
+(it uses the microphone too). Two kinds of session:
 
   uv run --locked python tools/record_wake_bench.py tv   --minutes 60            # nobody says Antik
   uv run --locked python tools/record_wake_bench.py wake --count 40 --every 15   # say Antik when prompted
@@ -26,7 +27,7 @@ import sounddevice as sd
 from antik_remote.paths import DATA_DIR
 from antik_remote.voice import audio as audio_io
 from antik_remote.voice.listener import FRAME_SECONDS
-from antik_remote.voice.tv_reference import RATE, ReferenceBuffer, ReferenceReceiver
+from antik_remote.voice.tv_reference import RATE, LoopbackReceiver, ReferenceBuffer
 
 FRAME = int(RATE * FRAME_SECONDS)  # 1280 samples, same as the service
 BENCH = DATA_DIR / "wakeword/bench"
@@ -47,10 +48,14 @@ def main(argv=None) -> int:
     wake.add_argument("--count", type=int, default=40)
     wake.add_argument("--every", type=float, default=15, help="seconds between prompts")
     parser.add_argument("--device", default=None, help="microphone device")
+    parser.add_argument("--tv-device", default=None, help="loopback input with the TV sound (default: BlackHole)")
     args = parser.parse_args(argv)
 
     buffer = ReferenceBuffer(max_seconds=3.0)
-    receiver = ReferenceReceiver(buffer).start()
+    receiver = LoopbackReceiver(buffer, device=args.tv_device).start()
+    if not receiver.running():
+        print("WARNING: no BlackHole input: recording the microphone only (ref.wav will be silent)", flush=True)
+    ref_power = 0.0
     frames = queue.Queue()
     mic_chunks, ref_chunks = [], []
     prompts = []
@@ -81,9 +86,9 @@ def main(argv=None) -> int:
                 except queue.Empty:
                     continue
                 elapsed = written * FRAME_SECONDS
-                if not warned and elapsed >= 3 and receiver.packets == 0:
-                    print("WARNING: TV tap not active: is the API running with Brave and a channel playing?",
-                          flush=True)
+                if not warned and receiver.running() and elapsed >= 5 and np.sqrt(ref_power / written) < 30:
+                    print("WARNING: the TV reference is silent: is a channel playing with sound, and is the Mac's "
+                          "sound output the Multi-Output Device with BlackHole?", flush=True)
                     warned = True
                 if args.kind == "wake" and next_prompt < len(prompt_times):
                     due = prompt_times[next_prompt]
@@ -97,6 +102,7 @@ def main(argv=None) -> int:
                 ref = buffer.read(FRAME) if buffer.active() else np.zeros(FRAME, dtype=np.int16)
                 mic_chunks.append(mic.astype(np.int16))
                 ref_chunks.append(ref.astype(np.int16))
+                ref_power += float(np.mean(ref.astype(np.float64) ** 2))
                 written += 1
     except KeyboardInterrupt:
         print("stopped early, saving what was recorded", flush=True)
@@ -114,10 +120,10 @@ def save(folder: Path, kind: str, mic_chunks, ref_chunks, prompts, packets: int,
     audio_io.write_wav(folder / "mic.wav", np.concatenate(mic_chunks))
     audio_io.write_wav(folder / "ref.wav", np.concatenate(ref_chunks))
     labels = {"kind": kind, "prompts": prompts if kind == "wake" else [], "window": WINDOW,
-              "seconds": round(len(mic_chunks) * FRAME_SECONDS, 2), "reference_packets": packets,
+              "seconds": round(len(mic_chunks) * FRAME_SECONDS, 2), "reference_blocks": packets,
               "recorded_seconds": round(seconds, 1)}
     (folder / "labels.json").write_text(json.dumps(labels, indent=1), encoding="utf-8")
-    print(f"saved {folder} ({labels['seconds']} s, {len(prompts)} prompts, {packets} TV packets)", flush=True)
+    print(f"saved {folder} ({labels['seconds']} s, {len(prompts)} prompts, {packets} TV blocks)", flush=True)
 
 
 if __name__ == "__main__":

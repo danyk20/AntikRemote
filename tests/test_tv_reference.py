@@ -1,21 +1,13 @@
-import socket
-import struct
-import time
 import unittest
 
 import numpy as np
 
-from antik_remote.voice.tv_reference import ReferenceBuffer, ReferenceReceiver, decode_packet
-
-
-def packet(rate, samples):
-    return struct.pack("<I", rate) + np.asarray(samples, dtype="<i2").tobytes()
-
-
-def free_udp_port():
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
+from antik_remote.voice.tv_reference import (
+    LoopbackReceiver,
+    ReferenceBuffer,
+    Resampler,
+    find_loopback_device,
+)
 
 
 class BufferTests(unittest.TestCase):
@@ -57,45 +49,34 @@ class BufferTests(unittest.TestCase):
         self.assertFalse(buf.active(within=-1))
 
 
-class DecodeTests(unittest.TestCase):
-    def test_16k_packet_is_unchanged(self):
-        samples = np.arange(-5, 5, dtype=np.int16)
-        np.testing.assert_array_equal(decode_packet(packet(16000, samples)), samples)
+class LoopbackTests(unittest.TestCase):
+    DEVICES = [
+        {"name": "Built-in Microphone", "max_input_channels": 2},
+        {"name": "Built-in Output", "max_input_channels": 0},
+        {"name": "BlackHole 2ch", "max_input_channels": 2},
+    ]
 
-    def test_48k_packet_is_resampled_to_16k(self):
-        decoded = decode_packet(packet(48000, np.zeros(4800, dtype=np.int16)))
-        self.assertEqual(decoded.size, 1600)
-        self.assertEqual(decoded.dtype, np.int16)
+    def test_finds_blackhole_input(self):
+        self.assertEqual(find_loopback_device(devices=self.DEVICES), 2)
+        self.assertEqual(find_loopback_device("blackhole", devices=self.DEVICES), 2)
 
-    def test_short_or_empty_packet_gives_nothing(self):
-        self.assertEqual(decode_packet(b"ab").size, 0)
-        self.assertEqual(decode_packet(packet(16000, [])).size, 0)
+    def test_output_only_device_does_not_count(self):
+        self.assertIsNone(find_loopback_device("Built-in Output", devices=self.DEVICES))
+        self.assertIsNone(find_loopback_device(devices=self.DEVICES[:2]))
 
-
-class ReceiverTests(unittest.TestCase):
-    def test_round_trip_over_udp(self):
-        buf = ReferenceBuffer()
-        port = free_udp_port()
-        receiver = ReferenceReceiver(buf, port=port).start()
-        self.addCleanup(receiver.stop)
-        sender = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        self.addCleanup(sender.close)
-        sender.sendto(packet(16000, [10, 20, 30]), ("127.0.0.1", port))
-        deadline = time.monotonic() + 2
-        while buf.buffered() < 3 and time.monotonic() < deadline:
-            time.sleep(0.01)
-        np.testing.assert_array_equal(buf.read(3), [10, 20, 30])
+    def test_callback_downmixes_and_resamples(self):
+        receiver = LoopbackReceiver(ReferenceBuffer())
+        receiver._resampler = Resampler(48000)
+        stereo = np.zeros((2400, 2), dtype=np.int16)
+        stereo[:, 0], stereo[:, 1] = 1000, 3000
+        receiver._callback(stereo, 2400, None, None)
         self.assertEqual(receiver.packets, 1)
+        self.assertEqual(receiver.buffer.buffered(), 800)
 
-    def test_busy_port_does_not_crash(self):
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as taken:
-            taken.bind(("127.0.0.1", 0))
-            receiver = ReferenceReceiver(ReferenceBuffer(), port=taken.getsockname()[1]).start()
-            receiver.stop()
-
-
-if __name__ == "__main__":
-    unittest.main()
+    def test_missing_device_runs_without_reference(self):
+        receiver = LoopbackReceiver(ReferenceBuffer(), device="no such device").start()
+        self.assertFalse(receiver.running())
+        receiver.stop()
 
 
 class ResamplerTests(unittest.TestCase):
@@ -122,3 +103,7 @@ class ResamplerTests(unittest.TestCase):
                 self.assertGreater(rms, 8000 / np.sqrt(2) * 0.9)
             else:
                 self.assertLess(rms, 8000 / np.sqrt(2) * 0.05)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,8 +1,5 @@
 import asyncio
-import base64
 import logging
-import os
-import socket
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -23,7 +20,7 @@ from antik_remote.browser_choice import (
     launch_options,
 )
 from antik_remote.catalog import Channel
-from antik_remote.config import TAP_PORT, brave_wait_seconds, url_for
+from antik_remote.config import brave_wait_seconds, url_for
 from antik_remote.keep_awake import KeepAwake
 from antik_remote.native_browser import PLAY_BUTTON, NativeTab, start_driver
 from antik_remote.safari_browser import SafariTab
@@ -48,17 +45,6 @@ SCHEDULE_JS = """() => {
 }"""
 FULLSCREEN_BUTTON = '.plyr [data-plyr="fullscreen"], .player [aria-label="Celá obrazovka"]'
 ARM_FULLSCREEN = Path(__file__).with_name("player_fullscreen.js").read_text(encoding="utf-8")
-TAP_SCRIPT = Path(__file__).with_name("player_tap.js")
-_tap_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-_tap_socket.setblocking(False)
-
-
-def _forward_tap_packet(_source, encoded: str) -> None:
-    """Send one TV audio packet to the voice service over UDP on this Mac. Nobody listening is fine."""
-    try:
-        _tap_socket.sendto(base64.b64decode(encoded), ("127.0.0.1", TAP_PORT))
-    except (OSError, ValueError):
-        pass
 
 State = Literal["idle", "loading", "playing", "paused", "buffering", "ended", "login_required",
                 "unsupported_browser", "player_error", "outside_guide", "unavailable"]
@@ -191,7 +177,6 @@ class Player:
             if self.page is None:
                 self.page = await self.context.new_page()
             await self.page.add_init_script(path=Path(__file__).with_name("player_audio.js"))
-            await self._install_tap(self.page)
             return self.page
         if self.context is None:
             ignored = ["--disable-component-update"]
@@ -212,22 +197,7 @@ class Player:
         if self.page is None:
             self.page = await self.context.new_page()
         await self.page.add_init_script(path=Path(__file__).with_name("player_audio.js"))
-        await self._install_tap(self.page)
         return self.page
-
-    async def _install_tap(self, page) -> None:
-        """Copy the TV sound to the voice service (see player_tap.js). Skipped with ANTIK_TV_TAP=0; never fails the player."""
-        if os.environ.get("ANTIK_TV_TAP") == "0":
-            return
-        try:
-            await page.expose_binding("antikRemoteTapSend", _forward_tap_packet)
-        except BrowserError:
-            pass  # already exposed on this page
-        try:
-            await page.add_init_script(path=TAP_SCRIPT)
-            await page.evaluate(TAP_SCRIPT.read_text(encoding="utf-8"))  # an already open TV tab gets the tap too
-        except BROWSER_ERRORS:
-            LOG.warning("TV audio tap could not be installed", exc_info=True)
 
     def _existing_tab(self, pages):
         """Pick a tab to reuse: a tab already on a channel, else a blank tab, else any open tab. None if Brave has none."""
