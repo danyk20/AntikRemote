@@ -68,8 +68,18 @@ def install(model: ModelFile, directory: Path = MODELS_DIR) -> str:
     target.parent.mkdir(parents=True, exist_ok=True)
     partial = directory / (model.name + ".part")
     with urllib.request.urlopen(model.url, timeout=60) as response, partial.open("wb") as handle:
+        total = int(response.headers.get("Content-Length") or 0)
+        done = 0
+        next_report = 256 << 20
+        print(f"{model.name}: downloading{f' {total / 1048576:.0f} MB' if total else ''} ...", flush=True)
         for block in iter(lambda: response.read(1 << 20), b""):
             handle.write(block)
+            done += len(block)
+            if done >= next_report:
+                share = f" ({100 * done / total:.0f}%)" if total else ""
+                print(f"{model.name}: {done / 1048576:.0f} MB{share}", flush=True)
+                next_report += 256 << 20
+    print(f"{model.name}: verifying checksum ...", flush=True)
     if sha256_file(partial) != model.sha256:
         partial.unlink()
         return "failed: checksum mismatch"

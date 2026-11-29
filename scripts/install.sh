@@ -131,9 +131,12 @@ if [ "$NO_VOICE" -eq 0 ]; then
 
   missing=()
   [ -f "$MODELS/wakeword/antik_v2.onnx" ] || missing+=("wakeword/antik_v2.onnx (train it in step 5 below)")
-  if ! ls "$MODELS"/canary-1b-v2-sk-F32.gguf "$MODELS"/canary-1b-v2-F16.gguf >/dev/null 2>&1; then
-    missing+=("a speech model (canary-1b-v2-sk-F32.gguf)")
-  fi
+  # Either speech model is enough. (One `ls` over both names fails when only one is present.)
+  speech_ok=0
+  for speech in canary-1b-v2-sk-F32.gguf canary-1b-v2-F16.gguf; do
+    [ -f "$MODELS/$speech" ] && speech_ok=1
+  done
+  [ "$speech_ok" -eq 1 ] || missing+=("a speech model (canary-1b-v2-sk-F32.gguf)")
   if [ ${#missing[@]} -gt 0 ]; then
     log "Still missing from $MODELS:"
     printf '         - %s\n' "${missing[@]}"
